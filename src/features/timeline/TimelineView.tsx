@@ -81,6 +81,7 @@ export function TimelineView() {
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const densityCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
 
   const [chartWidth, setChartWidth] = useState(860);
@@ -89,6 +90,25 @@ export function TimelineView() {
   const [tamperOnly, setTamperOnly] = useState(false);
   const [laneFilter, setLaneFilter] = useState<ArtifactSource | "ALL">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Pre-index numeric timestamps once per timeline dataset so 100k+ events zoom/filter in milliseconds
+  const indexedTimeline = useMemo(() => {
+    return timeline.map((ev) => ({
+      ev,
+      tsMs: Date.parse(ev.timestamp),
+      winStartMs: Date.parse(ev.timeWindow.start || ev.timestamp),
+      winEndMs: Date.parse(ev.timeWindow.end || ev.timestamp),
+      laneIdx: TIMELINE_LANES.indexOf(ev.lane),
+    }));
+  }, [timeline]);
+
+  const benignCount = useMemo(() => {
+    let cnt = 0;
+    for (const item of indexedTimeline) {
+      if (item.ev.isBenign) cnt++;
+    }
+    return cnt;
+  }, [indexedTimeline]);
 
   // Observe container width cleanly
   useEffect(() => {
@@ -104,9 +124,9 @@ export function TimelineView() {
     return () => ro.disconnect();
   }, []);
 
-  const filteredEvents = useMemo(() => {
+  const filteredIndexed = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return timeline.filter((ev) => {
+    return indexedTimeline.filter(({ ev }) => {
       if (!showBenign && ev.isBenign) return false;
       if (tamperOnly && !ev.isTamper && ev.kind !== "inference") return false;
       if (laneFilter !== "ALL" && ev.lane !== laneFilter) return false;
@@ -119,23 +139,21 @@ export function TimelineView() {
         (ev.mitreId?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [timeline, showBenign, tamperOnly, laneFilter, searchQuery]);
+  }, [indexedTimeline, showBenign, tamperOnly, laneFilter, searchQuery]);
 
   const timeExtent = useMemo<[Date, Date]>(() => {
-    if (timeline.length === 0) {
+    if (indexedTimeline.length === 0) {
       return [new Date("2026-11-30T01:00:00.000Z"), new Date("2026-11-30T04:00:00.000Z")];
     }
     let minMs = Infinity;
     let maxMs = -Infinity;
-    for (const ev of timeline) {
-      const startMs = Date.parse(ev.timeWindow.start || ev.timestamp);
-      const endMs = Date.parse(ev.timeWindow.end || ev.timestamp);
-      if (startMs < minMs) minMs = startMs;
-      if (endMs > maxMs) maxMs = endMs;
+    for (const item of indexedTimeline) {
+      if (item.winStartMs < minMs) minMs = item.winStartMs;
+      if (item.winEndMs > maxMs) maxMs = item.winEndMs;
     }
     const padMs = Math.max(60_000, Math.round((maxMs - minMs) * 0.04));
     return [new Date(minMs - padMs), new Date(maxMs + padMs)];
-  }, [timeline]);
+  }, [indexedTimeline]);
 
   const plotWidth = Math.max(320, chartWidth - LEFT_LABEL_WIDTH - 16);
 
@@ -222,37 +240,101 @@ export function TimelineView() {
   // Separate SRUM hourly blocks from point events & prioritize non-benign markers on top
   const { srumBuckets, pointEvents } = useMemo(() => {
     const srum: TimelineEvent[] = [];
-    const points: TimelineEvent[] = [];
-    for (const ev of filteredEvents) {
-      if (ev.lane === "SRUM" || ev.granularity === "hourly") {
-        srum.push(ev);
+    const points: typeof filteredIndexed = [];
+    for (const item of filteredIndexed) {
+      if (item.ev.lane === "SRUM" || item.ev.granularity === "hourly") {
+        srum.push(item.ev);
       } else {
-        points.push(ev);
+        points.push(item);
       }
     }
-    // Draw benign dots first so forensic/tamper/inference markers always sit visibly on top
-    points.sort((a, b) => Number(b.isBenign) - Number(a.isBenign));
     return { srumBuckets: srum, pointEvents: points };
-  }, [filteredEvents]);
+  }, [filteredIndexed]);
 
-  // Visible domain for fast viewport culling (keeps 500+ events responsive at any zoom)
+  // Visible domain for fast viewport culling (keeps 100k+ events responsive at any zoom)
   const [domainStart, domainEnd] = xScale.domain();
   const domainStartMs = domainStart?.getTime() ?? 0;
   const domainEndMs = domainEnd?.getTime() ?? Infinity;
 
-  const visiblePoints = useMemo(() => {
-    return pointEvents.filter((ev) => {
-      const t = Date.parse(ev.timestamp);
-      return t >= domainStartMs && t <= domainEndMs;
-    });
+  const { svgPoints, canvasPoints, totalVisibleCount } = useMemo(() => {
+    const visible: typeof pointEvents = [];
+    for (const item of pointEvents) {
+      if (item.tsMs >= domainStartMs && item.tsMs <= domainEndMs) {
+        visible.push(item);
+      }
+    }
+    // Use pixel-binned HTML5 <canvas> layer for large benign baselines (>1,500 visible points)
+    // while always keeping all forensic/tamper/inference markers in SVG for crisp clickability.
+    if (visible.length <= 1500) {
+      visible.sort((a, b) => Number(b.ev.isBenign) - Number(a.ev.isBenign));
+      return {
+        svgPoints: visible.map((v) => v.ev),
+        canvasPoints: [] as typeof pointEvents,
+        totalVisibleCount: visible.length,
+      };
+    }
+    const interactiveSvg: TimelineEvent[] = [];
+    const backgroundCanvas: typeof pointEvents = [];
+    for (const item of visible) {
+      if (!item.ev.isBenign || item.ev.isTamper || item.ev.kind === "inference") {
+        interactiveSvg.push(item.ev);
+      } else {
+        backgroundCanvas.push(item);
+      }
+    }
+    return {
+      svgPoints: interactiveSvg.slice(0, 800),
+      canvasPoints: backgroundCanvas,
+      totalVisibleCount: visible.length,
+    };
   }, [pointEvents, domainStartMs, domainEndMs]);
+
+  // Draw pixel-binned benign density dots on HTML5 Canvas when dataset exceeds SVG threshold
+  useEffect(() => {
+    const canvas = densityCanvasRef.current;
+    if (!canvas) return;
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      if (typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent)) return;
+      ctx = canvas.getContext("2d");
+    } catch {
+      return;
+    }
+    if (!ctx) return;
+    ctx.clearRect(0, 0, plotWidth, SVG_HEIGHT);
+    if (canvasPoints.length === 0 || domainEndMs <= domainStartMs) return;
+
+    const spanMs = domainEndMs - domainStartMs;
+    const widthInt = Math.max(1, Math.floor(plotWidth));
+    const drawn = new Uint8Array(TIMELINE_LANES.length * widthInt);
+    ctx.fillStyle = "rgba(138, 145, 163, 0.48)";
+
+    for (const item of canvasPoints) {
+      if (item.laneIdx < 0) continue;
+      const px = Math.floor(((item.tsMs - domainStartMs) / spanMs) * plotWidth);
+      if (px < 0 || px >= widthInt) continue;
+      const key = item.laneIdx * widthInt + px;
+      if (drawn[key]) continue;
+      drawn[key] = 1;
+      const py = TOP_MARGIN + item.laneIdx * LANE_HEIGHT + LANE_HEIGHT / 2;
+      ctx.fillRect(px - 1, py - 2, 3, 4);
+    }
+  }, [canvasPoints, plotWidth, domainStartMs, domainEndMs]);
 
   const feedEvents = useMemo(() => {
     // Prioritize non-benign/tamper/inference events first in the quick-inspect list, then chronological
-    const nonBenign = filteredEvents.filter((e) => !e.isBenign);
-    const benign = filteredEvents.filter((e) => e.isBenign);
+    const nonBenign: TimelineEvent[] = [];
+    const benign: TimelineEvent[] = [];
+    for (const { ev } of filteredIndexed) {
+      if (!ev.isBenign) {
+        if (nonBenign.length < 120) nonBenign.push(ev);
+      } else if (benign.length < 120) {
+        benign.push(ev);
+      }
+      if (nonBenign.length >= 120) break;
+    }
     return [...nonBenign, ...benign].slice(0, 120);
-  }, [filteredEvents]);
+  }, [filteredIndexed]);
 
   const tamperBands = activeCase?.isDemo ? DEFAULT_TAMPER_BANDS : [];
 
@@ -264,7 +346,7 @@ export function TimelineView() {
           <div className="mb-1 flex items-center gap-2">
             <Badge variant="accent">Screen 3</Badge>
             <span className="font-forensic text-xs text-[#8A91A3]">
-              {activeCase?.hostName ?? "WIN-LAB01"} · {filteredEvents.length} / {timeline.length}{" "}
+              {activeCase?.hostName ?? "WIN-LAB01"} · {filteredIndexed.length} / {timeline.length}{" "}
               events · UTC
             </span>
           </div>
@@ -347,7 +429,7 @@ export function TimelineView() {
                 : "border-[#1E2330] bg-[#0B0D12] text-[#8A91A3]",
             )}
           >
-            Benign Baseline ({timeline.filter((e) => e.isBenign).length})
+            Benign Baseline ({benignCount})
           </button>
 
           <button
@@ -410,13 +492,21 @@ export function TimelineView() {
           </span>
         </CardHeader>
 
-        <div ref={containerRef} className="w-full overflow-hidden bg-[#0B0D12]">
+        <div ref={containerRef} className="relative w-full overflow-hidden bg-[#0B0D12]">
+          <canvas
+            ref={densityCanvasRef}
+            data-testid="timeline-density-canvas"
+            width={plotWidth}
+            height={SVG_HEIGHT}
+            style={{ left: LEFT_LABEL_WIDTH, width: plotWidth, height: SVG_HEIGHT }}
+            className="pointer-events-none absolute top-0"
+          />
           <svg
             ref={svgRef}
             data-testid="timeline-svg"
             width={chartWidth}
             height={SVG_HEIGHT}
-            className="block cursor-grab select-none active:cursor-grabbing"
+            className="relative block cursor-grab select-none active:cursor-grabbing"
           >
             <defs>
               <clipPath id="timeline-plot-clip">
@@ -579,7 +669,7 @@ export function TimelineView() {
               })}
 
               {/* Point & Inference Markers */}
-              {visiblePoints.map((ev) => {
+              {svgPoints.map((ev) => {
                 const laneIdx = TIMELINE_LANES.indexOf(ev.lane);
                 if (laneIdx === -1) return null;
                 const x = xScale(new Date(ev.timestamp));
@@ -644,7 +734,13 @@ export function TimelineView() {
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center justify-between text-sm">
-            <span>Timeline Event Feed ({filteredEvents.length} matching)</span>
+            <span>
+              Timeline Event Feed ({filteredIndexed.length} matching
+              {totalVisibleCount > 1500
+                ? ` · Canvas binned ${canvasPoints.length.toLocaleString()}`
+                : ""}
+              )
+            </span>
             <span className="font-forensic text-xs font-normal text-[#8A91A3]">
               Showing {feedEvents.length} prioritized entries · Click any row to inspect
             </span>

@@ -68,6 +68,7 @@ interface TraceState {
     params: Record<string, number | string | boolean>,
   ) => Promise<void>;
   reanalyzeActiveCase: () => Promise<void>;
+  exportActiveReport: (format: "html" | "pdf") => Promise<Blob | null>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   resetDemo: () => Promise<void>;
   setInspectorOpen: (open: boolean) => void;
@@ -326,6 +327,12 @@ export const useTraceStore = create<TraceState>((set, get) => ({
     if (!activeCaseId) return;
     await apiClient.reanalyzeCase(activeCaseId);
     await refreshActiveCase();
+  },
+
+  exportActiveReport: async (format) => {
+    const { activeCaseId } = get();
+    if (!activeCaseId) return null;
+    return apiClient.exportReport(activeCaseId, format);
   },
 
   updateSettings: async (patch) => {

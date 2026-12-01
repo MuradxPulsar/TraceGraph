@@ -30,4 +30,4 @@
 | **P3-3 (Detector 3)** | `$UsnJrnl` Reset / Truncation vs volume `$MFT` history & sequence gaps | Complete | Phase 3 Det 3 | 3 pos + 3 neg pytest cases (`27/27`); verified `fsutil` USN reset on `tracegraph-p2-lab.vhd` + GUI |
 | **P3-4 (Detector 4)** | Logless Execution (`Prefetch`/`Amcache`/`ShimCache`) + Self-Deleted (`$MFT`/`$UsnJrnl`) | Complete | Phase 3 Det 4 | 3 pos + 3 neg pytest cases (`33/33`); verified on `tracegraph-p2-lab.vhd` + GUI (`LABTOOL.EXE` `high`) |
 | **P3-5 (Graph, Replay, Rules)** | Graph Builder (`edge.why`) + Attack Replay from graph + SQLite Rule Editor thresholds | Complete | Phase 3 P3-5 | Ghost Node corroboration links + causal `edge.why`; graph-driven replay; Confidence Policy + SQLite params |
-| **P3-6 (Report, PDF, 100k Perf, E2E)** | Template Report + PDF export + 100k Timeline perf + Full Regression & E2E | Pending | — | — |
+| **P3-6 (Report, PDF, 100k Perf, E2E)** | Template Report + PDF export + 100k Timeline perf + Full Regression & E2E | Complete | Phase 3 P3-6 | Evidence-cited HTML/PDF (`fpdf2`), 105k Timeline canvas (`636.7ms`), lab VHD regression (`36/36` pytest), packaged `.exe` + release `tracegraph.exe` |

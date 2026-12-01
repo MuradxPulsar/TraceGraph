@@ -7,7 +7,7 @@ from typing import Any, Callable
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
 from tracegraph_engine import __version__
@@ -19,6 +19,11 @@ from tracegraph_engine.graph_builder import (
     reconstruct_parsed_from_db,
 )
 from tracegraph_engine.jobs import JobManager
+from tracegraph_engine.report_builder import (
+    build_report_data,
+    render_report_html,
+    render_report_pdf,
+)
 
 
 class CreateCaseBody(BaseModel):
@@ -459,27 +464,35 @@ def create_app(
     @app.get("/api/cases/{case_id}/report", dependencies=[Depends(require_auth)])
     def get_report(case_id: str) -> dict[str, Any]:
         with db.session() as conn:
-            case_row = _ensure_case_exists(conn, case_id)
-        findings = get_findings(case_id)
-        mitre_counts: dict[str, int] = {}
-        for f in findings:
-            mid = f.get("mitreId")
-            if mid:
-                mitre_counts[mid] = mitre_counts.get(mid, 0) + 1
-        return {
-            "caseId": case_id,
-            "generatedAt": utc_now_iso(),
-            "executiveSummary": f"Real forensic analysis summary for {case_row['host_name']} ({len(findings)} findings).",
-            "antiForensicsSummary": [f["title"] for f in findings] or ["No anti-forensic anomalies detected."],
-            "keyFindingsCount": len(findings),
-            "ghostNodesCount": sum(1 for f in findings if f["kind"] == "inference"),
-            "mitreTechniques": [{"id": k, "name": k, "count": v} for k, v in mitre_counts.items()],
-            "honestyDisclosures": [
-                "Reconstructed items marked Inference represent correlation rather than direct surviving log lines.",
-                "ShimCache and Amcache entries represent presence evidence, not proof of execution.",
-                "SRUM network metrics are aggregated strictly as hourly UTC windows.",
-            ],
-        }
+            _ensure_case_exists(conn, case_id)
+            return build_report_data(conn, case_id)
+
+    @app.get("/api/cases/{case_id}/report/export", dependencies=[Depends(require_auth)])
+    def export_report(
+        case_id: str,
+        format: str = Query(default="html", pattern="^(html|pdf)$"),
+    ) -> Response:
+        with db.session() as conn:
+            _ensure_case_exists(conn, case_id)
+            report = build_report_data(conn, case_id)
+        host = report.get("hostName") or case_id
+        if format == "pdf":
+            pdf_bytes = render_report_pdf(report)
+            return Response(
+                content=pdf_bytes,
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'attachment; filename="TraceGraph_{host}_Report.pdf"'
+                },
+            )
+        html_doc = render_report_html(report)
+        return Response(
+            content=html_doc,
+            media_type="text/html; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="TraceGraph_{host}_Report.html"'
+            },
+        )
 
     @app.get("/api/cases/{case_id}/custody", dependencies=[Depends(require_auth)])
     def get_custody(case_id: str) -> list[dict[str, Any]]:

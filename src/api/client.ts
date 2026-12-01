@@ -52,6 +52,7 @@ export interface TraceGraphClient {
   ): Promise<Rule>;
   reanalyzeCase(caseId: string): Promise<Record<string, number>>;
   getReport(caseId: string): Promise<ReportData>;
+  exportReport(caseId: string, format: "html" | "pdf"): Promise<Blob>;
   getSettings(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   resetDemo(): Promise<Case[]>;
@@ -143,6 +144,7 @@ export const apiClient: TraceGraphClient = {
   updateRuleParams: (ruleId, params) => activeClient().updateRuleParams(ruleId, params),
   reanalyzeCase: (caseId) => activeClient().reanalyzeCase(caseId),
   getReport: (caseId) => activeClient().getReport(caseId),
+  exportReport: (caseId, format) => activeClient().exportReport(caseId, format),
   getSettings: () => activeClient().getSettings(),
   updateSettings: (patch) => activeClient().updateSettings(patch),
   resetDemo: () => activeClient().resetDemo(),

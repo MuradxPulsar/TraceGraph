@@ -16,34 +16,36 @@ export function ReportView() {
   const activeCaseId = useTraceStore((s) => s.activeCaseId);
   const report = useTraceStore((s) => s.report);
   const findings = useTraceStore((s) => s.findings);
+  const exportActiveReport = useTraceStore((s) => s.exportActiveReport);
 
   const activeCase = cases.find((c) => c.id === activeCaseId) ?? cases[0];
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
-  const handleMockExport = (format: "PDF" | "HTML") => {
+  const handleExport = async (format: "PDF" | "HTML") => {
     if (!activeCase || !report) return;
-    if (format === "HTML") {
+    setExporting(true);
+    try {
+      const fmt = format.toLowerCase() as "html" | "pdf";
+      const blob = await exportActiveReport(fmt);
+      if (!blob) return;
+      const filename = `TraceGraph_${activeCase.hostName}_Report.${fmt}`;
       try {
-        const html = `<!doctype html><html><head><meta charset="utf-8"><title>${activeCase.name} — TraceGraph Report</title></head><body><h1>${activeCase.name}</h1><p>Host: ${activeCase.hostName} | SHA-256: ${activeCase.evidenceHash}</p><p>${report.executiveSummary}</p></body></html>`;
-        const blob = new Blob([html], { type: "text/html;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = `TraceGraph_${activeCase.hostName}_Report.html`;
+        link.download = filename;
         document.body.appendChild(link);
         link.click();
         link.remove();
         URL.revokeObjectURL(url);
       } catch {
-        // Fallback for non-download environments
+        // Fallback for headless/non-download environments
       }
-      setExportNotice(`Exported TraceGraph_${activeCase.hostName}_Report.html (mock).`);
-      return;
+      setExportNotice(`Exported ${filename} (${blob.size.toLocaleString()} bytes).`);
+    } finally {
+      setExporting(false);
     }
-
-    setExportNotice(
-      `Prepared TraceGraph_${activeCase.hostName}_Report.pdf (mock PDF export preview).`,
-    );
   };
 
   return (
@@ -73,12 +75,18 @@ export function ReportView() {
             size="sm"
             variant="secondary"
             data-testid="export-html-btn"
-            onClick={() => handleMockExport("HTML")}
+            disabled={exporting}
+            onClick={() => void handleExport("HTML")}
           >
             <Download className="h-3.5 w-3.5" />
             Export HTML
           </Button>
-          <Button size="sm" data-testid="export-pdf-btn" onClick={() => handleMockExport("PDF")}>
+          <Button
+            size="sm"
+            data-testid="export-pdf-btn"
+            disabled={exporting}
+            onClick={() => void handleExport("PDF")}
+          >
             <Printer className="h-3.5 w-3.5" />
             Export PDF
           </Button>
@@ -202,6 +210,92 @@ export function ReportView() {
                 ))}
               </ul>
             </section>
+
+            {/* Evidence-Cited Narrative */}
+            {report.citedNarrative && report.citedNarrative.length > 0 && (
+              <section data-testid="report-cited-narrative">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8A91A3]">
+                  Evidence-Cited Narrative
+                </h3>
+                <ul className="flex flex-col gap-1.5 rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-4 text-xs text-[#E6E8EE]/90">
+                  {report.citedNarrative.map((line, i) => (
+                    <li key={i} className="leading-relaxed">
+                      • {line}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {/* Forensic Limitations (SSD TRIM, Log Service Kill, Unparsed Sources) */}
+            {report.limitations && report.limitations.length > 0 && (
+              <section data-testid="report-limitations">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8A91A3]">
+                  Forensic Limitations &amp; Acquisition Scope
+                </h3>
+                <ul className="flex flex-col gap-1.5 rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-4 text-xs text-[#8A91A3]">
+                  {report.limitations.map((lim, i) => (
+                    <li key={i} className="leading-relaxed">
+                      • {lim}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {/* Evidence Hashes & Chain of Custody Table */}
+            {((report.evidenceHashes && report.evidenceHashes.length > 0) ||
+              (report.custodyRows && report.custodyRows.length > 0)) && (
+              <section data-testid="report-custody-section" className="flex flex-col gap-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8A91A3]">
+                  Evidence Hashes &amp; Chain of Custody
+                </h3>
+                {report.evidenceHashes && report.evidenceHashes.length > 0 && (
+                  <div className="divide-y divide-[#1E2330] rounded-[10px] border border-[#1E2330] bg-[#0B0D12] text-xs">
+                    {report.evidenceHashes.map((h) => (
+                      <div key={h.evidenceId} className="flex flex-wrap justify-between gap-2 p-3">
+                        <span className="font-forensic text-[#E6E8EE]">
+                          {h.evidenceId} · {h.filename} ({h.imageType})
+                        </span>
+                        <span className="font-forensic text-[11px] text-[#35C7E8]">
+                          SHA-256: {h.sha256}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {report.custodyRows && report.custodyRows.length > 0 && (
+                  <div className="overflow-x-auto rounded-[10px] border border-[#1E2330] bg-[#0B0D12]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-[#1E2330] text-[10px] uppercase text-[#8A91A3]">
+                        <tr>
+                          <th className="px-3 py-2">When (UTC)</th>
+                          <th className="px-3 py-2">Actor</th>
+                          <th className="px-3 py-2">Action</th>
+                          <th className="px-3 py-2">Evidence</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#1E2330]/60">
+                        {report.custodyRows.map((c) => (
+                          <tr key={c.id}>
+                            <td className="px-3 py-2 font-forensic text-[11px] text-[#8A91A3]">
+                              {c.whenUtc}
+                            </td>
+                            <td className="px-3 py-2 text-[#E6E8EE]">{c.who}</td>
+                            <td className="px-3 py-2 font-forensic text-[11px] text-[#2ECC8F]">
+                              {c.what}
+                            </td>
+                            <td className="px-3 py-2 font-forensic text-[11px] text-[#8A91A3]">
+                              {c.evidenceId ?? "-"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            )}
           </CardContent>
         </Card>
       ) : null}

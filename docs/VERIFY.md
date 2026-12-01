@@ -145,3 +145,16 @@ Every milestone records command outputs, Playwright browser verification, manual
 | Graph Builder corroboration & `edge.why` + Confidence Rule docs | PASS | `engine/tracegraph_engine/graph_builder.py` links Ghost Nodes to corroborating Prefetch/EVTX/USN nodes with explicit `why` on every edge; Rule Editor & code document Confidence Rule (`high` 2+ families, `medium` 1 strong, `low` ambiguous). |
 | Attack Replay from real Graph & SQLite Rule Params + Re-analyze | PASS | `engine/tests/test_graph_replay_rules.py` (`34/34` pytest); `PATCH /api/rules/{id}/params` + `POST /api/cases/{id}/reanalyze` tested end-to-end. |
 | Live GUI verification (`1280x720`, 0 console errors) | PASS | Verified layered Ghost Graph + `Causal Edge Rationale`, Attack Replay step-by-step subgraph highlighting, and Rule Editor SQLite thresholds + Re-analyze. Screenshots: `docs/screenshots/p3-5-graph.png`, `docs/screenshots/p3-5-replay.png`, `docs/screenshots/p3-5-rules.png`. |
+
+---
+
+## Phase 3 (P3-6) — Template Report (HTML/PDF), 100k Timeline Performance & Full Phase 3 Regression/E2E
+
+| Acceptance Item | Result | Evidence |
+|---|---|---|
+| Template Report & HTML/PDF export (`fpdf2`) | PASS | `engine/tracegraph_engine/report_builder.py` renders evidence-cited narrative, findings timeline, limitations (`SSD TRIM`, log service kill, unparsed sources), chain-of-custody table, and hashes; `engine/tests/test_report_export.py` verifies `pypdf.PdfReader` page count >= 2 and extracted content. |
+| Full Lab VHD Regression Test (all 4 detectors + PDF) | PASS | `.\engine\.venv\Scripts\python.exe -m pytest engine\tests -v`: `36 passed` (0 failed, 0 skipped), including `engine/tests/test_lab_vhd_regression.py` verifying `T1070.001`/`T1562.002`, `T1070.006`, `T1070`, `T1070.004`, `inference` badges, and PDF generation on `tracegraph-p2-lab.vhd`. |
+| 100k+ Event Timeline Performance & Frontend Checks | PASS | `npm run typecheck` (0 errors), `npm run lint` (0 errors), `npm test` (9 files, 23 passed), `tests/unit/timeline100kPerf.test.tsx` renders **105,000 events** via pixel-binned `<canvas>` in `TIMELINE_105K_RENDER_MS=636.7`, `npm run build` (`vite build` ok), `npm run test:e2e` (`smoke.spec.ts` `1 passed`). |
+| Packaged Sidecar E2E (`1280x720`, 0 console errors) & PDF Check | PASS | Rebuilt `src-tauri/binaries/tracegraph-engine-x86_64-pc-windows-msvc.exe` (`--self-check` ok); ran full Phase 3 Playwright flow (Case -> Wizard -> Findings -> `Inference`/provenance Inspector -> Attack Replay -> Report HTML & PDF export); `pypdf` confirmed exported `TraceGraph_TRACELAB-VM01_Report.pdf` has `3` pages (`SSD TRIM`, `Chain of Custody`); SHA-256 unchanged (`B808BBE4521FB8A6FF03BD060D87F9FDA4D7823FBC75CD7FFA6C254BE4999C23`); `0` leftover `python*` / `tracegraph-engine*` processes. Screenshots: `docs/screenshots/p3-6-findings-inspector.png`, `docs/screenshots/p3-6-report.png`. |
+| Tauri Release Build (`--no-bundle`) | PASS | `npm run tauri build -- --no-bundle` succeeded (`src-tauri/target/release/tracegraph.exe` rebuilt with latest Phase 3 UI & sidecar). |
+| Manual native-window verification (`npm run tauri dev` / `tracegraph.exe`) | MANUAL, pending user | Native Tauri window launch with Phase 3 binaries pending user desktop run. |

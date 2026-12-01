@@ -11,6 +11,7 @@ import {
   createDemoTimelines,
   INITIAL_SETTINGS,
 } from "@/api/mockData";
+import { buildSimplePdfBlob, formatReportAsTextLines } from "@/lib/pdfExport";
 import type {
   AppSettings,
   AttackReplayStep,
@@ -234,7 +235,67 @@ export class MockClient implements TraceGraphClient {
       throw new Error(`Case not found: ${caseId}`);
     }
     const findings = this.findingsByCase[caseId] ?? [];
-    return Promise.resolve(createDemoReport(caseObj, findings));
+    const evList = this.evidenceByCase[caseId] ?? [];
+    const base = createDemoReport(caseObj, findings);
+    return Promise.resolve({
+      ...base,
+      caseName: caseObj.name,
+      hostName: caseObj.hostName,
+      osVersion: caseObj.osVersion,
+      examiner: caseObj.examiner,
+      citedNarrative: findings.map(
+        (f) =>
+          `[${f.kind === "inference" ? "Inference" : "Fact"} | confidence=${f.confidence}] Finding ${f.id} (evidence ${evList[0]?.id ?? "ev-demo"}, sources ${f.sources.join(", ")}): ${f.description}`,
+      ),
+      findingsTimeline: findings.map((f) => ({
+        findingId: f.id,
+        evidenceId: evList[0]?.id ?? "ev-demo",
+        title: f.title,
+        kind: f.kind,
+        severity: f.severity,
+        confidence: f.confidence,
+        mitreId: f.mitreId,
+        sources: f.sources,
+        windowStart: f.timeWindow.start,
+        windowEnd: f.timeWindow.end,
+        why: f.why ?? f.description,
+        knownFalsePositives: f.knownFalsePositives,
+      })),
+      limitations: [
+        "SSD TRIM / Block Reclamation: SSDs with TRIM enabled may permanently zero deleted blocks.",
+        "Event Log Service Kill: Absence of EVTX events is treated as an Inference.",
+        "Unparsed / Absent Sources: Simulated collection (BAM hive absent).",
+        "Presence vs. Execution: ShimCache and Amcache entries represent presence evidence, not proof of execution.",
+      ],
+      evidenceHashes: evList.map((e) => ({
+        evidenceId: e.id,
+        filename: e.filename,
+        imageType: e.imageType,
+        sizeBytes: e.sizeBytes,
+        sha256: e.sha256,
+        acquiredAt: e.acquiredAt,
+      })),
+      custodyRows: await this.getCustodyLog(caseId),
+    });
+  }
+
+  async exportReport(caseId: string, format: "html" | "pdf"): Promise<Blob> {
+    const caseObj = this.cases.find((c) => c.id === caseId);
+    if (!caseObj) {
+      throw new Error(`Case not found: ${caseId}`);
+    }
+    const report = await this.getReport(caseId);
+    const findings = this.findingsByCase[caseId] ?? [];
+    const evidence = this.evidenceByCase[caseId] ?? [];
+    const custody = await this.getCustodyLog(caseId);
+    if (format === "pdf") {
+      return buildSimplePdfBlob(
+        `TraceGraph Report: ${caseObj.name}`,
+        formatReportAsTextLines(caseObj, report, findings, evidence, custody),
+      );
+    }
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${caseObj.name} — TraceGraph Report</title></head><body><h1>${caseObj.name}</h1><p>Host: ${caseObj.hostName} | SHA-256: ${caseObj.evidenceHash}</p><p>${report.executiveSummary}</p><ul>${(report.limitations ?? []).map((l) => `<li>${l}</li>`).join("")}</ul></body></html>`;
+    return new Blob([html], { type: "text/html;charset=utf-8" });
   }
 
   async getSettings(): Promise<AppSettings> {

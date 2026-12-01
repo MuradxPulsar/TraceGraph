@@ -261,6 +261,23 @@ export class HttpClient implements TraceGraphClient {
     return this.request<ReportData>(`/api/cases/${encodeURIComponent(caseId)}/report`);
   }
 
+  async exportReport(caseId: string, format: "html" | "pdf"): Promise<Blob> {
+    const cfg = await this.getConfig();
+    const resp = await this.fetchImpl(
+      `${cfg.baseUrl}/api/cases/${encodeURIComponent(caseId)}/report/export?format=${format}`,
+      {
+        headers: {
+          Authorization: `Bearer ${cfg.token}`,
+        },
+      },
+    );
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => resp.statusText);
+      throw new Error(`Report export failed (${resp.status}): ${text}`);
+    }
+    return resp.blob();
+  }
+
   async getSettings(): Promise<AppSettings> {
     return this.request<AppSettings>("/api/settings");
   }

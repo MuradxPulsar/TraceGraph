@@ -223,6 +223,10 @@ export interface AttackReplayStep {
 
 export interface ReportData {
   caseId: string;
+  caseName?: string;
+  hostName?: string;
+  osVersion?: string;
+  examiner?: string;
   generatedAt: string;
   executiveSummary: string;
   antiForensicsSummary: string[];
@@ -230,6 +234,31 @@ export interface ReportData {
   ghostNodesCount: number;
   mitreTechniques: Array<{ id: string; name: string; count: number }>;
   honestyDisclosures: string[];
+  citedNarrative?: string[];
+  findingsTimeline?: Array<{
+    findingId: string;
+    evidenceId: string;
+    title: string;
+    kind: EvidenceKind;
+    severity: SeverityLevel;
+    confidence: ConfidenceLevel;
+    mitreId?: string;
+    sources: ArtifactSource[];
+    windowStart: string;
+    windowEnd: string;
+    why: string;
+    knownFalsePositives?: string;
+  }>;
+  limitations?: string[];
+  custodyRows?: CustodyEntry[];
+  evidenceHashes?: Array<{
+    evidenceId: string;
+    filename: string;
+    imageType: string;
+    sizeBytes: number;
+    sha256: string;
+    acquiredAt: string;
+  }>;
 }
 
 export interface AppSettings {

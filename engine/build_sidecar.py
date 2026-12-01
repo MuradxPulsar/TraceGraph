@@ -42,6 +42,8 @@ def build() -> Path:
         "dissect",
         "--collect-all",
         "flow",
+        "--collect-all",
+        "fpdf",
         # Uvicorn / FastAPI dynamic imports
         "--hidden-import",
         "uvicorn.logging",

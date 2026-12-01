@@ -105,7 +105,11 @@ describe("Milestone E — Log Integrity, Findings, Rules, Report & Settings", ()
     });
     expect(screen.getByTestId("report-preview-card")).toHaveTextContent("WIN-LAB01");
     await user.click(screen.getByTestId("export-pdf-btn"));
-    expect(screen.getByTestId("report-export-notice")).toHaveTextContent("mock PDF export");
+    await waitFor(() => {
+      expect(screen.getByTestId("report-export-notice")).toHaveTextContent(
+        "TraceGraph_WIN-LAB01_Report.pdf",
+      );
+    });
 
     // Screen 10: Settings + Reset Demo
     await user.click(screen.getByTestId("nav-settings"));
