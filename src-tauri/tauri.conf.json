@@ -13,8 +13,8 @@
     "windows": [
       {
         "title": "TraceGraph — Forensic Anti-Tampering & Reconstruction",
-        "width": 1360,
-        "height": 840,
+        "width": 1280,
+        "height": 720,
         "minWidth": 1280,
         "minHeight": 720,
         "resizable": true,
