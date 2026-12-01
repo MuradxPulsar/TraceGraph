@@ -312,7 +312,12 @@ class _TraceGraphPDF(FPDF):
         self.set_y(-13)
         self.set_font("Helvetica", "", 8)
         self.set_text_color(110, 115, 130)
-        self.cell(0, 8, f"Page {self.page_no()}/{{nb}} | All timestamps UTC", align="C")
+        self.cell(
+            0,
+            8,
+            f"TraceGraph v0.1.0 (MS / @MuradxPulsar) | Page {self.page_no()}/{{nb}} | All timestamps UTC",
+            align="C",
+        )
 
 
 def render_report_pdf(report: dict[str, Any]) -> bytes:

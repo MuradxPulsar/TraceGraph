@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use TraceGraph in research, DFIR casework, or academic work, please cite it using the metadata below."
+title: "TraceGraph: Anti-Forensic Timeline & Ghost Node Reconstruction Workstation"
+authors:
+  - family-names: "Seferov"
+    given-names: "Murad"
+    alias: "MuradxPulsar"
+version: 0.1.0
+date-released: 2026-12-02
+license: Apache-2.0
+repository-code: "https://github.com/MuradxPulsar/TraceGraph"
+url: "https://github.com/MuradxPulsar/TraceGraph"
+keywords:
+  - digital-forensics
+  - incident-response
+  - anti-forensics
+  - dissect
+  - ntfs
+  - evtx
+  - timestomping
+  - tauri

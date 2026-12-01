@@ -3,6 +3,13 @@
   "private": true,
   "version": "0.1.0",
   "description": "TraceGraph — Digital Forensics & Anti-Forensics Reconstruction Desktop App",
+  "author": "Murad Seferov (@MuradxPulsar)",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/MuradxPulsar/TraceGraph",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MuradxPulsar/TraceGraph.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

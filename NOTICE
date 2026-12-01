@@ -1,0 +1,20 @@
+TraceGraph — Anti-Forensic Timeline & Artifact Reconstruction Workstation
+Copyright 2026 Murad Seferov (@MuradxPulsar)
+
+This product includes software originally designed and developed by:
+  Murad Seferov
+  GitHub: https://github.com/MuradxPulsar/TraceGraph
+
+Attribution & Redistribution Requirements (Apache License 2.0, Section 4):
+1. Any redistribution, fork, derivative work, or compiled release MUST retain
+   this NOTICE file, the LICENSE file, and existing copyright headers in full.
+2. Any modified files MUST carry prominent notices stating that you changed
+   the files and MUST NOT misrepresent the origin of the original codebase.
+3. The "TraceGraph" brand mark and the custom "MS" monogram emblem
+   (public/favicon.svg, Sidebar monogram, and application icons) belong to the
+   original author (Murad Seferov / MuradxPulsar). Downstream forks MUST NOT
+   use the MS emblem or present modified versions as official releases.
+
+Upstream Forensic Framework Dependency:
+- Dissect Framework (dissect.target and sub-packages) — Copyright Fox-IT / Dissect
+  contributors, used strictly read-only for forensic artifact parsing.

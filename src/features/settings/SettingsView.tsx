@@ -228,15 +228,15 @@ export function SettingsView() {
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
           <div className="rounded-[8px] border border-[#1E2330] bg-[#0B0D12] p-3">
-            <div className="text-[#8A91A3]">Version &amp; Build</div>
+            <div className="text-[#8A91A3]">Version &amp; Author</div>
             <div className="mt-0.5 font-forensic text-[#E6E8EE]">
-              TraceGraph v0.1.0 (GUI Mock Phase)
+              TraceGraph v0.1.0 · MS Edition (Murad Seferov / @MuradxPulsar)
             </div>
           </div>
           <div className="rounded-[8px] border border-[#1E2330] bg-[#0B0D12] p-3">
-            <div className="text-[#8A91A3]">Client API Boundary</div>
+            <div className="text-[#8A91A3]">Client API Boundary &amp; License</div>
             <div className="mt-0.5 font-forensic text-[#E6E8EE]">
-              src/api/client.ts → MockClient
+              src/api/client.ts → {dataMode === "real" ? "HttpClient (Dissect)" : "MockClient"} · Apache-2.0
             </div>
           </div>
           <div className="rounded-[8px] border border-[#1E2330] bg-[#0B0D12] p-3 sm:col-span-2">
