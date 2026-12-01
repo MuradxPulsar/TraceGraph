@@ -46,3 +46,17 @@ Every milestone records command outputs, Playwright browser verification, manual
 | Playwright browser verification (`1280x720`, zero console errors, zoom/focus/click-to-Inspect) | PASS | `npm run test:e2e`: `1 passed` (`2.7s`, `tests/e2e/smoke.spec.ts`); verified 534 events, red tamper bands, zoom `2.0×` / focus tamper window `18.5×` / reset `1.0×`, marker click -> Inspector (`Inference` + `Amcache` presence note), SRUM `03:00–04:00 UTC` hourly bucket, Tamper Only filter; 0 console/page errors. |
 | Manual native-window verification (`npm run tauri dev`) | MANUAL, pending user | Native window launch to be run manually by user in normal desktop session. |
 | Screenshots saved (`docs/screenshots/milestone-c-*.png`) | PASS | `docs/screenshots/milestone-c-timeline.png` captured and visually inspected. |
+
+---
+
+## Milestone D — Ghost Graph (Cytoscape) & Attack Replay
+
+| Acceptance Item | Result | Evidence |
+|---|---|---|
+| Typecheck (`npm run typecheck`) | PASS | `tsc --noEmit` exited with code `0` (zero errors). |
+| Lint (`npm run lint`) | PASS | `eslint .` exited with code `0` (zero errors, zero warnings). |
+| Unit tests (`npm test`) including Ghost Graph, +500 stress toggle, Attack Replay & Honesty Rules | PASS | `vitest run`: `6` test files, `16` tests passed (`mockClient.test.ts`, `honesty.test.tsx`, `appShell.test.tsx`, `milestoneB.test.tsx`, `milestoneC.test.tsx`, `milestoneD.test.tsx`). |
+| Production build (`npm run build`) | PASS | `tsc --noEmit && vite build` exited with code `0` (`dist/` built in `5.81s`). |
+| Playwright browser verification (`1280x720`, zero console errors, Cytoscape 500+ nodes & Replay) | PASS | `npm run test:e2e`: `1 passed` (`3.1s`, `tests/e2e/smoke.spec.ts`); verified Ghost Graph legend, filters, +500 baseline nodes stress mode, Ghost Node `Inference` + `Amcache` presence notices in Inspector, Attack Replay step/play/pause & Step 6 SRUM `03:00–04:00 UTC`; 0 console/page errors. |
+| Manual native-window verification (`npm run tauri dev`) | MANUAL, pending user | Native window launch to be run manually by user in normal desktop session. |
+| Screenshots saved (`docs/screenshots/milestone-d-*.png`) | PASS | `docs/screenshots/milestone-d-graph.png`, `docs/screenshots/milestone-d-replay.png` captured and visually inspected. |

@@ -13,7 +13,7 @@ const SCREEN_IDS = [
   "settings",
 ] as const;
 
-test("Milestone C: Timeline (534 events, zoom/pan, tamper bands, Honesty Rules) + Case/Evidence + 10-screen nav", async ({
+test("Milestone D: Ghost Graph (Cytoscape + 500+ nodes) & Attack Replay + all screens with zero console errors", async ({
   page,
 }) => {
   const consoleErrors: string[] = [];
@@ -29,46 +29,64 @@ test("Milestone C: Timeline (534 events, zoom/pan, tamper bands, Honesty Rules) 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
 
-  // Screen 1: Case Manager
-  await expect(page.getByTestId("screen-heading")).toContainText("Case Manager");
   await expect(page.getByTestId("topbar-case-name")).toContainText(
     "LAB-01 Credential Dump & Log Wipe",
   );
 
-  // Screen 3: Timeline
-  await page.getByTestId("nav-timeline").click();
-  await expect(page.getByTestId("screen-heading")).toContainText("Correlated Forensic Timeline");
-  await expect(page.getByTestId("timeline-svg")).toBeVisible();
-  await expect(page.getByTestId("tamper-band-band-evtx-wipe")).toBeVisible();
+  // Screen 4: Ghost Graph
+  await page.getByTestId("nav-graph").click();
+  await expect(page.getByTestId("screen-heading")).toContainText("Ghost Graph");
+  await expect(page.getByTestId("cytoscape-canvas")).toBeVisible();
+  await expect(page.getByTestId("graph-legend")).toBeVisible();
 
-  // Zoom in, focus tamper window, click inference marker -> verify Inspector
-  await page.getByTestId("timeline-zoom-in-btn").click();
-  await expect(page.getByTestId("timeline-zoom-level")).toContainText("2.0×");
-
-  await page.getByTestId("timeline-focus-tamper-btn").click();
-  await page.getByTestId("timeline-marker-evt-lab-06-ghost-mimikatz").click();
+  // Select a Ghost Node card -> verify Inspector shows Inference + Amcache disclaimer
+  await page.getByTestId("graph-node-card-node-ghost-mimikatz-proc").click();
   await expect(page.getByTestId("inspector-panel")).toContainText("Inference");
   await expect(page.getByTestId("inspector-panel")).toContainText(
     "presence evidence, not proof of execution",
   );
 
+  // Enable +500 baseline nodes stress mode & verify smooth rendering
+  await page.getByTestId("graph-stress-toggle-btn").click();
+  await expect(page.getByTestId("graph-stress-toggle-btn")).toContainText(
+    "500+ Node Stress Active",
+  );
+
   await page.locator("main").evaluate((el) => {
     el.scrollTop = 0;
   });
-  await page.waitForTimeout(150);
-  await page.screenshot({ path: "docs/screenshots/milestone-c-timeline.png" });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: "docs/screenshots/milestone-d-graph.png" });
 
-  // Reset zoom, check SRUM hourly window row, toggle Tamper Only filter
-  await page.getByTestId("timeline-reset-zoom-btn").click();
-  await expect(page.getByTestId("timeline-zoom-level")).toContainText("1.0×");
-  await page.getByTestId("timeline-row-evt-lab-10-srum-exfil").click();
-  await expect(page.getByTestId("inspector-panel")).toContainText("03:00–04:00 UTC");
+  // Test confidence & source filters
+  await page.getByTestId("graph-confidence-medium").click();
+  await expect(page.getByTestId("graph-node-card-node-ghost-lsass-access")).toBeVisible();
+  await page.getByTestId("graph-confidence-all").click();
 
-  await page.getByTestId("timeline-toggle-tamper-btn").click();
-  await expect(page.getByTestId("timeline-row-evt-lab-09-evtx-clear")).toBeVisible();
-  await page.getByTestId("timeline-toggle-tamper-btn").click();
+  // Screen 7: Attack Replay
+  await page.getByTestId("nav-replay").click();
+  await expect(page.getByTestId("screen-heading")).toContainText("Attack Replay");
+  await expect(page.getByTestId("replay-step-counter")).toContainText("Step 1 / 6");
 
-  // Visit all 10 screens cleanly
+  // Step forward to Inference Ghost Node step
+  await page.getByTestId("replay-next-btn").click();
+  await expect(page.getByTestId("replay-step-counter")).toContainText("Step 2 / 6");
+  await expect(page.getByTestId("replay-active-step-card")).toContainText("Inference");
+
+  await page.locator("main").evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: "docs/screenshots/milestone-d-replay.png" });
+
+  // Check Step 6 SRUM hourly window + Play/Pause
+  await page.getByTestId("replay-step-btn-6").click();
+  await expect(page.getByTestId("replay-active-step-card")).toContainText("03:00–04:00 UTC");
+  await page.getByTestId("replay-play-pause-btn").click();
+  await expect(page.getByTestId("replay-play-pause-btn")).toContainText("Pause");
+  await page.getByTestId("replay-play-pause-btn").click();
+
+  // Navigate all 10 screens cleanly
   for (const screenId of SCREEN_IDS) {
     await page.getByTestId(`nav-${screenId}`).click();
     await expect(page.getByTestId("screen-heading")).toBeVisible();

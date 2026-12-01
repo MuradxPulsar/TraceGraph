@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { CaseManagerView } from "@/features/cases/CaseManagerView";
 import { EvidenceWizardView } from "@/features/evidence/EvidenceWizardView";
+import { GhostGraphView } from "@/features/graph/GhostGraphView";
+import { AttackReplayView } from "@/features/replay/AttackReplayView";
 import { MilestoneWorkspace } from "@/features/scaffold/MilestoneWorkspace";
 import { TimelineView } from "@/features/timeline/TimelineView";
 import { useTraceStore } from "@/store/useTraceStore";
@@ -23,6 +25,10 @@ export function App() {
         return <EvidenceWizardView />;
       case "timeline":
         return <TimelineView />;
+      case "graph":
+        return <GhostGraphView />;
+      case "replay":
+        return <AttackReplayView />;
       default:
         return <MilestoneWorkspace />;
     }
