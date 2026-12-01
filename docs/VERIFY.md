@@ -105,3 +105,13 @@ Every milestone records command outputs, Playwright browser verification, manual
 | SQLite v2 migration & Confidence Rule (`why`, `knownFalsePositives`, `params_json`) | PASS | `engine/tracegraph_engine/db.py`, `detectors/common.py`; Inspector renders `Why Flagged` & `Known False Positives` (`src/components/layout/InspectorPanel.tsx`). |
 | Detector 1 unit tests (>= 3 positive, >= 3 negative) | PASS | `engine/tests/test_detector_log_gap.py`: `4` positive + `3` negative tests passed; total Python suite `15/15` green. |
 | Lab VHD verification & GUI (`1280x720`, 0 console errors) | PASS | Fired `Setup` gap (`30844 -> 30861`, `medium`), `System` gap + `104` (`222702 -> 222720`, `high`), and simultaneous multi-channel `Inference` (`T1562.002`, `high`). Screenshots: `docs/screenshots/det1-log-gap.png`, `docs/screenshots/det1-log-integrity.png`. |
+
+---
+
+## Phase 3 (Detector 2) — NTFS Timestomp ($SI/$FN, Zeroed Sub-Second, USN Cross-Check)
+
+| Acceptance Item | Result | Evidence |
+|---|---|---|
+| Sub-second precision tracking in Dissect MFT parser | PASS | `engine/tracegraph_engine/parsers.py`: captures `si_zero_subsec` and `fn_zero_subsec` prior to UTC formatting. |
+| Detector 2 unit tests (>= 3 positive, >= 3 negative) | PASS | `engine/tests/test_detector_timestomp.py`: `3` positive + `3` negative tests (copy/ZIP/installer heuristics); total `21/21` pytest passed. |
+| Lab VHD verification & GUI (`1280x720`, 0 console errors) | PASS | Fired `NTFS Timestomping Anomaly: timestomp-lab-sample.txt` (`high` confidence, `MFT` + `$UsnJrnl` `BASIC_INFO_CHANGE` USN `17888`, `T1070.006`). Screenshot: `docs/screenshots/det2-timestomp.png`. |

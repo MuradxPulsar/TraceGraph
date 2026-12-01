@@ -9,6 +9,7 @@ from typing import Any
 from tracegraph_engine.db import utc_now_iso
 from tracegraph_engine.detectors.common import load_detector_configs
 from tracegraph_engine.detectors.log_gap import detect_log_gaps
+from tracegraph_engine.detectors.timestomp import detect_timestomps
 from tracegraph_engine.parsers import PRESENCE_EVIDENCE_NOTE, ParsedImageData
 
 
@@ -148,90 +149,30 @@ def correlate_and_store(
         }
     )
 
-    # MFT active paths index & timestomps
+    detector_configs = load_detector_configs(conn)
+
+    # MFT active paths index + Detector 2 (Timestomp)
     active_mft_names: set[str] = set()
-    timestomped = [m for m in parsed.mft_entries if m.is_timestomped]
     for m in parsed.mft_entries:
         if m.inuse:
             active_mft_names.add(_normalize_exe_name(m.path))
 
-    for idx, m in enumerate(timestomped[:50]):
-        ts = m.fn_created or m.si_created or fallback_ts
-        evt_id = f"{case_id}-mft-ts-{idx}"
-        events.append(
-            {
-                "id": evt_id,
-                "timestamp": ts,
-                "lane": "MFT",
-                "sources": ["MFT"],
-                "kind": "fact",
-                "confidence": "high",
-                "window_start": ts,
-                "window_end": ts,
-                "mitre_id": "T1070.006",
-                "title": f"Timestomped file: {Path(m.path).name}",
-                "summary": f"$SI creation ({m.si_created}) predates $FN creation ({m.fn_created}).",
-                "process_name": Path(m.path).name,
-                "file_path": m.path,
-                "is_tamper": 1,
-                "is_benign": 0,
-                "granularity": "exact",
-                "details": {"siCreatedUtc": m.si_created, "fnCreatedUtc": m.fn_created, "segment": m.segment},
-            }
-        )
-        node_id = f"node-mft-ts-{case_id}-{idx}"
-        nodes.append(
-            {
-                "id": node_id,
-                "label": Path(m.path).name or m.path,
-                "node_type": "file",
-                "sources": ["MFT"],
-                "kind": "fact",
-                "confidence": "high",
-                "window_start": ts,
-                "window_end": ts,
-                "mitre_id": "T1070.006",
-                "summary": f"$SI ($MFT) {m.si_created} vs $FN {m.fn_created} timestomp mismatch.",
-                "is_tamper": 1,
-                "metadata": {"path": m.path, "siCreatedUtc": m.si_created, "fnCreatedUtc": m.fn_created},
-            }
-        )
-        edges.append(
-            {
-                "id": f"edge-{case_id}-ts-{idx}",
-                "source": host_node_id,
-                "target": node_id,
-                "label": "timestomped ($SI/$FN)",
-                "kind": "fact",
-                "confidence": "high",
-                "sources": ["MFT"],
-                "window_start": ts,
-                "window_end": ts,
-            }
-        )
-        findings.append(
-            {
-                "id": f"{case_id}-fnd-ts-{idx}",
-                "title": f"NTFS $SI/$FN Timestomping Detected: {Path(m.path).name}",
-                "description": f"$STANDARD_INFORMATION ({m.si_created}) predates $FILE_NAME ({m.fn_created}).",
-                "severity": "critical",
-                "sources": ["MFT"],
-                "kind": "fact",
-                "confidence": "high",
-                "window_start": ts,
-                "window_end": ts,
-                "mitre_id": "T1070.006",
-                "mitre_tactic": "Defense Evasion",
-                "affected_asset": m.path,
-                "related_node_ids": [node_id],
-                "related_event_ids": [evt_id],
-                "recommendation": "Inspect binary hash and execution artifacts for this file.",
-            }
-        )
+    ts_res = detect_timestomps(
+        case_id=case_id,
+        host_node_id=host_node_id,
+        parsed=parsed,
+        fallback_ts=fallback_ts,
+        config=detector_configs.get("rule-002"),
+    )
+    events.extend(ts_res.events)
+    nodes.extend(ts_res.nodes)
+    edges.extend(ts_res.edges)
+    findings.extend(ts_res.findings)
+    timestomped = [m for m in parsed.mft_entries if m.segment in ts_res.timestomped_segments or m.is_timestomped]
 
     # Sample regular MFT events
     for idx, m in enumerate(parsed.mft_entries[:150]):
-        if m.is_timestomped:
+        if m.segment in ts_res.timestomped_segments or m.is_timestomped:
             continue
         ts = m.fn_created or m.si_created or fallback_ts
         events.append(
@@ -486,7 +427,6 @@ def correlate_and_store(
                 }
             )
 
-    detector_configs = load_detector_configs(conn)
     log_gap_res = detect_log_gaps(
         case_id=case_id,
         host_node_id=host_node_id,

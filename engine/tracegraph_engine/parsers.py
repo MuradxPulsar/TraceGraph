@@ -68,6 +68,8 @@ class ParsedMftEntry:
     fn_modified: str | None = None
     fn_changed: str | None = None
     fn_accessed: str | None = None
+    si_zero_subsec: bool = False
+    fn_zero_subsec: bool = False
     is_timestomped: bool = False
 
 
@@ -193,21 +195,33 @@ def parse_mft_from_target(
         desc_name = safe_str(getattr(desc, "name", "")).lower()
         is_fn = "filename" in desc_name or getattr(rec, "filename_index", None) is not None
 
-        c_ts = to_utc_iso(getattr(rec, "creation_time", None))
-        m_ts = to_utc_iso(getattr(rec, "last_modification_time", None))
-        ch_ts = to_utc_iso(getattr(rec, "last_change_time", None))
-        a_ts = to_utc_iso(getattr(rec, "last_access_time", None))
+        raw_c = getattr(rec, "creation_time", None)
+        raw_m = getattr(rec, "last_modification_time", None)
+        raw_ch = getattr(rec, "last_change_time", None)
+        raw_a = getattr(rec, "last_access_time", None)
+
+        c_ts = to_utc_iso(raw_c)
+        m_ts = to_utc_iso(raw_m)
+        ch_ts = to_utc_iso(raw_ch)
+        a_ts = to_utc_iso(raw_a)
+
+        raw_times = [dt for dt in (raw_c, raw_m) if isinstance(dt, datetime)]
+        all_zero_us = bool(raw_times) and all(dt.microsecond == 0 for dt in raw_times)
 
         if is_fn:
             entry.fn_created = entry.fn_created or c_ts
             entry.fn_modified = entry.fn_modified or m_ts
             entry.fn_changed = entry.fn_changed or ch_ts
             entry.fn_accessed = entry.fn_accessed or a_ts
+            if raw_times:
+                entry.fn_zero_subsec = all_zero_us
         else:
             entry.si_created = entry.si_created or c_ts
             entry.si_modified = entry.si_modified or m_ts
             entry.si_changed = entry.si_changed or ch_ts
             entry.si_accessed = entry.si_accessed or a_ts
+            if raw_times:
+                entry.si_zero_subsec = all_zero_us
 
     entries = list(by_key.values())
     timestomped_count = 0

@@ -26,7 +26,7 @@
 | Milestone | Scope | Status | Commit | Notes |
 |---|---|---|---|---|
 | **P3-1 (Detector 1)** | SQLite schema v2 + Confidence Rule + EVTX Log Gap / Clear (`1102`/`104`) / Multi-Channel / Service Kill | Complete | Phase 3 Det 1 | 4 pos + 3 neg pytest cases (`15/15`); verified on `tracegraph-p2-lab.vhd` + GUI |
-| **P3-2 (Detector 2)** | NTFS `$SI`/`$FN` Timestomp + zeroed sub-second + `$UsnJrnl` copy/installer heuristics | Pending | — | — |
+| **P3-2 (Detector 2)** | NTFS `$SI`/`$FN` Timestomp + zeroed sub-second + `$UsnJrnl` copy/installer heuristics | Complete | Phase 3 Det 2 | 3 pos + 3 neg pytest cases (`21/21`); verified on `tracegraph-p2-lab.vhd` + GUI |
 | **P3-3 (Detector 3)** | `$UsnJrnl` Reset / Truncation vs volume `$MFT` history & sequence gaps | Pending | — | — |
 | **P3-4 (Detector 4)** | Logless Execution (`Prefetch`/`Amcache`/`ShimCache`) + Self-Deleted (`$MFT`/`$UsnJrnl`) | Pending | — | — |
 | **P3-5 (Graph, Replay, Rules)** | Graph Builder (`edge.why`) + Attack Replay from graph + SQLite Rule Editor thresholds | Pending | — | — |
