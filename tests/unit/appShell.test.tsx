@@ -1,10 +1,16 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import App from "@/App";
+import { useTraceStore } from "@/store/useTraceStore";
 
-describe("App Shell & Navigation (Milestone A)", () => {
-  it("loads Demo Case WIN-LAB01 automatically and enforces Inference badges on ghost previews", async () => {
+describe("App Shell & Navigation", () => {
+  beforeEach(async () => {
+    await useTraceStore.getState().resetDemo();
+  });
+
+  it("loads Demo Case WIN-LAB01 automatically and enforces Inference badges on preview screen", async () => {
+    const user = userEvent.setup();
     render(<App />);
 
     await waitFor(() => {
@@ -14,12 +20,14 @@ describe("App Shell & Navigation (Milestone A)", () => {
     });
 
     expect(screen.getByTestId("topbar-integrity-status")).toHaveTextContent("Tampering Detected");
+    expect(screen.getByTestId("screen-heading")).toHaveTextContent("Case Manager");
 
-    // Verify Ghost Node preview cards always show Inference badge
-    const ghostCard = screen.getByTestId("ghost-preview-node-ghost-mimikatz-proc");
+    // Navigate to Timeline preview where Ghost Node & SRUM cards are rendered
+    await user.click(screen.getByTestId("nav-timeline"));
+
+    const ghostCard = await screen.findByTestId("ghost-preview-node-ghost-mimikatz-proc");
     expect(within(ghostCard).getByTestId("inference-badge")).toHaveTextContent("Inference");
 
-    // Verify SRUM card shows hourly window, not exact second
     const srumCard = screen.getByTestId("srum-preview-card");
     expect(within(srumCard).getByTestId("srum-window-badge")).toHaveTextContent("03:00–04:00 UTC");
   });
@@ -32,15 +40,15 @@ describe("App Shell & Navigation (Milestone A)", () => {
       expect(screen.getByTestId("topbar-case-name")).toBeInTheDocument();
     });
 
-    await user.click(screen.getByTestId("inspect-srum-btn"));
-    expect(screen.getByTestId("inspector-title")).toHaveTextContent("SRUM outbound spike");
-
     await user.click(screen.getByTestId("nav-timeline"));
     await waitFor(() => {
       expect(screen.getByTestId("screen-heading")).toHaveTextContent(
         "Correlated Forensic Timeline",
       );
     });
+
+    await user.click(screen.getByTestId("inspect-srum-btn"));
+    expect(screen.getByTestId("inspector-title")).toHaveTextContent("SRUM outbound spike");
 
     await user.click(screen.getByTestId("toggle-inspector-btn"));
     expect(screen.queryByTestId("inspector-panel")).not.toBeInTheDocument();

@@ -1,15 +1,29 @@
 import { useEffect } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { CaseManagerView } from "@/features/cases/CaseManagerView";
+import { EvidenceWizardView } from "@/features/evidence/EvidenceWizardView";
 import { MilestoneWorkspace } from "@/features/scaffold/MilestoneWorkspace";
 import { useTraceStore } from "@/store/useTraceStore";
 
 export function App() {
   const initialize = useTraceStore((s) => s.initialize);
+  const activeScreen = useTraceStore((s) => s.activeScreen);
   const error = useTraceStore((s) => s.error);
 
   useEffect(() => {
     void initialize();
   }, [initialize]);
+
+  const renderScreen = () => {
+    switch (activeScreen) {
+      case "cases":
+        return <CaseManagerView />;
+      case "evidence":
+        return <EvidenceWizardView />;
+      default:
+        return <MilestoneWorkspace />;
+    }
+  };
 
   return (
     <AppShell>
@@ -21,7 +35,7 @@ export function App() {
           {error}
         </div>
       ) : (
-        <MilestoneWorkspace />
+        renderScreen()
       )}
     </AppShell>
   );
