@@ -125,3 +125,13 @@ Every milestone records command outputs, Playwright browser verification, manual
 | Dynamic USN Reset status on `/api/cases/{id}/log-integrity` | PASS | `engine/tracegraph_engine/app.py` queries earliest non-meta `$MFT $FN` baseline and Detector 3 results cleanly. |
 | Detector 3 unit tests (>= 3 positive, >= 3 negative) | PASS | `engine/tests/test_detector_usn_reset.py`: `3` positive + `3` negative tests (healthy & circular rollover negatives); total `27/27` pytest passed. |
 | Lab VHD verification & GUI (`1280x720`, 0 console errors) | PASS | Simulated `fsutil usn deletejournal /d` + recreate on `tracegraph-p2-lab.vhd`: fired `NTFS $UsnJrnl Reset Detected` (`Inference`, `high` confidence, `$UsnJrnl`+`MFT`+`Prefetch`, `19:41:10Z` -> `20:10:08Z`). Screenshots: `docs/screenshots/det3-usn-reset.png`, `docs/screenshots/det3-log-integrity.png`. |
+
+---
+
+## Phase 3 (Detector 4) — Logless Execution & Self-Deleted Binary Reconstruction
+
+| Acceptance Item | Result | Evidence |
+|---|---|---|
+| Detector 4 implementation + SRUM cheap hook & TODO | PASS | `engine/tracegraph_engine/detectors/logless_exec.py` (`T1070.004`/`T1204`); Amcache/ShimCache restricted to `"presence evidence, not proof of execution"`. |
+| Detector 4 unit tests (>= 3 positive, >= 3 negative) | PASS | `engine/tests/test_detector_logless_exec.py`: `3` positive + `3` negative tests (4688+MFT negative & presence-only negative); total `33/33` pytest passed. |
+| Lab VHD verification & GUI (`1280x720`, 0 console errors) | PASS | Fired `Reconstructed Deleted Binary Execution: LABTOOL.EXE` (`Inference`, `high` confidence, `Prefetch`+`$UsnJrnl FILE_DELETE`+`MFT`), plus `CMD.EXE` and `POWERSHELL.EXE` (`medium`). Screenshot: `docs/screenshots/det4-logless-exec.png`. |

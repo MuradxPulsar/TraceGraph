@@ -9,6 +9,7 @@ from typing import Any
 from tracegraph_engine.db import utc_now_iso
 from tracegraph_engine.detectors.common import load_detector_configs
 from tracegraph_engine.detectors.log_gap import detect_log_gaps
+from tracegraph_engine.detectors.logless_exec import detect_logless_execution
 from tracegraph_engine.detectors.timestomp import detect_timestomps
 from tracegraph_engine.detectors.usn_reset import detect_usn_reset
 from tracegraph_engine.parsers import PRESENCE_EVIDENCE_NOTE, ParsedImageData
@@ -210,12 +211,9 @@ def correlate_and_store(
     edges.extend(usn_reset_res.edges)
     findings.extend(usn_reset_res.findings)
 
-    # USN Delete detection + Prefetch ghost node reconstruction
-    deleted_usn_names: dict[str, list[Any]] = defaultdict(list)
+    # Regular USN timeline entries
     for idx, u in enumerate(parsed.usn_records):
         is_del = "FILE_DELETE" in u.reason.upper()
-        if is_del:
-            deleted_usn_names[_normalize_exe_name(u.path)].append(u)
         if idx < 200 or is_del:
             ts = u.timestamp or fallback_ts
             events.append(
@@ -240,11 +238,9 @@ def correlate_and_store(
                 }
             )
 
-    # Prefetch events & Ghost Node reconstruction if deleted from MFT / USN FILE_DELETE
-    ghost_count = 0
+    # Regular Prefetch events + Detector 4 (Logless execution & self-deleted binaries)
     for idx, pf in enumerate(parsed.prefetch_records[:250]):
         ts = pf.timestamp or fallback_ts
-        exe_key = _normalize_exe_name(pf.filename)
         events.append(
             {
                 "id": f"{case_id}-pf-{idx}",
@@ -267,90 +263,17 @@ def correlate_and_store(
             }
         )
 
-        usn_dels = deleted_usn_names.get(exe_key, [])
-        missing_from_mft = bool(parsed.mft_entries) and exe_key not in active_mft_names
-        if usn_dels or missing_from_mft:
-            ghost_count += 1
-            del_ts = usn_dels[0].timestamp if usn_dels and usn_dels[0].timestamp else ts
-            ghost_node_id = f"node-ghost-{case_id}-{idx}"
-            ghost_evt_id = f"{case_id}-ghost-{idx}"
-            sources = ["Prefetch", "$UsnJrnl", "MFT"] if usn_dels else ["Prefetch", "MFT"]
-            nodes.append(
-                {
-                    "id": ghost_node_id,
-                    "label": f"{pf.filename} (Ghost Process)",
-                    "node_type": "ghost-process",
-                    "sources": sources,
-                    "kind": "inference",
-                    "confidence": "high" if usn_dels else "medium",
-                    "window_start": ts,
-                    "window_end": del_ts,
-                    "mitre_id": "T1070.004",
-                    "summary": (
-                        f"Reconstructed deleted execution for {pf.filename}: Prefetch ({pf.prefetch_file}) "
-                        f"survives while binary is absent from active $MFT"
-                        + (" and $UsnJrnl logged FILE_DELETE." if usn_dels else ".")
-                    ),
-                    "is_tamper": 1,
-                    "metadata": {"prefetch": pf.prefetch_file, "runCount": pf.run_count, "statusOnDisk": "DELETED"},
-                }
-            )
-            edges.append(
-                {
-                    "id": f"edge-ghost-{case_id}-{idx}",
-                    "source": host_node_id,
-                    "target": ghost_node_id,
-                    "label": "deleted execution (inferred)",
-                    "kind": "inference",
-                    "confidence": "high" if usn_dels else "medium",
-                    "sources": sources,
-                    "window_start": ts,
-                    "window_end": del_ts,
-                }
-            )
-            events.append(
-                {
-                    "id": ghost_evt_id,
-                    "timestamp": ts,
-                    "lane": "Correlated",
-                    "sources": sources,
-                    "kind": "inference",
-                    "confidence": "high" if usn_dels else "medium",
-                    "window_start": ts,
-                    "window_end": del_ts,
-                    "mitre_id": "T1070.004",
-                    "title": f"Reconstructed Deleted Execution (Ghost Process: {pf.filename})",
-                    "summary": f"Prefetch survived self-deletion / absence from active $MFT.",
-                    "process_name": pf.filename,
-                    "file_path": usn_dels[0].path if usn_dels else pf.prefetch_file,
-                    "is_tamper": 1,
-                    "is_benign": 0,
-                    "granularity": "exact",
-                    "details": {"prefetchFile": pf.prefetch_file, "usnDeleteCount": len(usn_dels)},
-                }
-            )
-            findings.append(
-                {
-                    "id": f"{case_id}-fnd-ghost-{idx}",
-                    "title": f"Reconstructed Deleted Binary Execution: {pf.filename}",
-                    "description": (
-                        f"Prefetch ({pf.prefetch_file}) confirms execution while binary is missing from active $MFT"
-                        + (f" and $UsnJrnl recorded FILE_DELETE." if usn_dels else ".")
-                    ),
-                    "severity": "critical",
-                    "sources": sources,
-                    "kind": "inference",
-                    "confidence": "high" if usn_dels else "medium",
-                    "window_start": ts,
-                    "window_end": del_ts,
-                    "mitre_id": "T1070.004",
-                    "mitre_tactic": "Defense Evasion",
-                    "affected_asset": pf.filename,
-                    "related_node_ids": [ghost_node_id],
-                    "related_event_ids": [ghost_evt_id],
-                    "recommendation": "Review linked Prefetch files and volatile/network artifacts.",
-                }
-            )
+    logless_res = detect_logless_execution(
+        case_id=case_id,
+        host_node_id=host_node_id,
+        parsed=parsed,
+        fallback_ts=fallback_ts,
+        config=detector_configs.get("rule-004"),
+    )
+    events.extend(logless_res.events)
+    nodes.extend(logless_res.nodes)
+    edges.extend(logless_res.edges)
+    findings.extend(logless_res.findings)
 
     # Presence records (Amcache / ShimCache / BAM)
     for idx, pr in enumerate(parsed.presence_records[:150]):

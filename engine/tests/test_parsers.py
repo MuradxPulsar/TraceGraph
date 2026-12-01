@@ -112,4 +112,4 @@ def test_correlate_and_store_builds_ghost_nodes_gaps_and_findings(tmp_path: Path
             "SELECT * FROM graph_nodes WHERE case_id = 'c1' AND kind = 'inference'"
         ).fetchall()
         assert len(ghost_nodes) >= 1
-        assert "mimikatz.exe" in ghost_nodes[0]["label"]
+        assert any("mimikatz.exe" in g["label"] for g in ghost_nodes)

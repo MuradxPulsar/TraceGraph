@@ -7,6 +7,7 @@ from tracegraph_engine.detectors.common import (
     load_detector_configs,
 )
 from tracegraph_engine.detectors.log_gap import detect_log_gaps
+from tracegraph_engine.detectors.logless_exec import detect_logless_execution
 from tracegraph_engine.detectors.timestomp import detect_timestomps
 from tracegraph_engine.detectors.usn_reset import detect_usn_reset
 
@@ -15,6 +16,7 @@ __all__ = [
     "DetectorRuleConfig",
     "compute_confidence",
     "detect_log_gaps",
+    "detect_logless_execution",
     "detect_timestomps",
     "detect_usn_reset",
     "load_detector_configs",
