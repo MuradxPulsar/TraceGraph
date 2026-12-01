@@ -2,7 +2,7 @@
 
 > **Original Author:** Murad Seferov ([`@MuradxPulsar`](https://github.com/MuradxPulsar))  
 > **License:** Apache License 2.0 + [`NOTICE`](NOTICE) (Attribution & MS Brand Emblem Protected)  
-> **Presentation Deck:** [`docs/TraceGraph_Presentation.pptx`](docs/TraceGraph_Presentation.pptx) (19 slides covering all 28 verified screens)
+> **Presentation Deck:** [`docs/TraceGraph_Presentation.pptx`](docs/TraceGraph_Presentation.pptx) (25 academic slides covering theory, architecture, algorithms, evaluation, and all 28 verified figures)
 
 **TraceGraph** is a local, offline-first digital forensics (DFIR) desktop application that parses Windows disk images (**VHD / E01 / raw**) read-only using the **Dissect** framework, detects anti-forensic tampering across NTFS/EVTX/Prefetch artifacts, and reconstructs missing attacker activity as explicit **Ghost Nodes (`Inference`)** on a correlated UTC timeline and causal evidence graph.
 
