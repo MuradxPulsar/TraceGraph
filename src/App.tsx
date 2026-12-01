@@ -3,6 +3,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { CaseManagerView } from "@/features/cases/CaseManagerView";
 import { EvidenceWizardView } from "@/features/evidence/EvidenceWizardView";
 import { MilestoneWorkspace } from "@/features/scaffold/MilestoneWorkspace";
+import { TimelineView } from "@/features/timeline/TimelineView";
 import { useTraceStore } from "@/store/useTraceStore";
 
 export function App() {
@@ -20,6 +21,8 @@ export function App() {
         return <CaseManagerView />;
       case "evidence":
         return <EvidenceWizardView />;
+      case "timeline":
+        return <TimelineView />;
       default:
         return <MilestoneWorkspace />;
     }

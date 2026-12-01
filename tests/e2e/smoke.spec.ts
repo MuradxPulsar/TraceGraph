@@ -13,7 +13,7 @@ const SCREEN_IDS = [
   "settings",
 ] as const;
 
-test("Milestone B: Case Manager, Evidence Wizard, 10-screen nav, and Inspector work with zero console errors", async ({
+test("Milestone C: Timeline (534 events, zoom/pan, tamper bands, Honesty Rules) + Case/Evidence + 10-screen nav", async ({
   page,
 }) => {
   const consoleErrors: string[] = [];
@@ -34,65 +34,45 @@ test("Milestone B: Case Manager, Evidence Wizard, 10-screen nav, and Inspector w
   await expect(page.getByTestId("topbar-case-name")).toContainText(
     "LAB-01 Credential Dump & Log Wipe",
   );
-  await expect(page.getByTestId("topbar-integrity-status")).toContainText("Tampering Detected");
 
-  await page.screenshot({ path: "docs/screenshots/milestone-b-cases.png" });
+  // Screen 3: Timeline
+  await page.getByTestId("nav-timeline").click();
+  await expect(page.getByTestId("screen-heading")).toContainText("Correlated Forensic Timeline");
+  await expect(page.getByTestId("timeline-svg")).toBeVisible();
+  await expect(page.getByTestId("tamper-band-band-evtx-wipe")).toBeVisible();
 
-  // Search & filter cases
-  await page.getByTestId("case-search-input").fill("WS04");
-  await expect(page.getByTestId("case-card-case-win-ws04")).toBeVisible();
-  await expect(page.getByTestId("case-card-case-win-lab01")).toBeHidden();
-  await page.getByTestId("case-search-input").fill("");
+  // Zoom in, focus tamper window, click inference marker -> verify Inspector
+  await page.getByTestId("timeline-zoom-in-btn").click();
+  await expect(page.getByTestId("timeline-zoom-level")).toContainText("2.0×");
 
-  // Create new case via dialog, then switch back to Demo Case
-  await page.getByTestId("new-case-btn").click();
-  await expect(page.getByTestId("new-case-dialog")).toBeVisible();
-  await page.getByTestId("new-case-name-input").fill("FIN-02 Lateral Movement");
-  await page.getByTestId("new-case-host-input").fill("WIN-FIN02");
-  await page.getByTestId("create-case-submit-btn").click();
-  await expect(page.getByTestId("topbar-case-name")).toContainText("FIN-02 Lateral Movement");
-
-  await page.getByTestId("select-case-case-win-lab01").click();
-  await expect(page.getByTestId("topbar-case-name")).toContainText(
-    "LAB-01 Credential Dump & Log Wipe",
-  );
-
-  // Screen 2: Evidence Wizard
-  await page.getByTestId("nav-evidence").click();
-  await expect(page.getByTestId("screen-heading")).toContainText("Evidence Wizard");
-
-  // Verify Honesty Rule on ShimCache & Amcache
-  await expect(page.getByTestId("presence-badge-Amcache")).toContainText(
+  await page.getByTestId("timeline-focus-tamper-btn").click();
+  await page.getByTestId("timeline-marker-evt-lab-06-ghost-mimikatz").click();
+  await expect(page.getByTestId("inspector-panel")).toContainText("Inference");
+  await expect(page.getByTestId("inspector-panel")).toContainText(
     "presence evidence, not proof of execution",
   );
-  await expect(page.getByTestId("presence-badge-ShimCache")).toContainText(
-    "presence evidence, not proof of execution",
-  );
-
-  // Run simulated preset ingestion & SHA-256 progress
-  await page.getByTestId("load-preset-preset-e01-image").click();
-  await expect(page.getByTestId("hash-progress-pct")).toContainText("SHA-256 Verified (100%)", {
-    timeout: 5000,
-  });
-  await page.getByTestId("attach-evidence-btn").click();
-  await expect(page.getByTestId("evidence-attached-notice")).toBeVisible();
 
   await page.locator("main").evaluate((el) => {
     el.scrollTop = 0;
   });
   await page.waitForTimeout(150);
-  await page.screenshot({ path: "docs/screenshots/milestone-b-evidence.png" });
+  await page.screenshot({ path: "docs/screenshots/milestone-c-timeline.png" });
 
-  // Visit every remaining screen and verify Inspector toggle
+  // Reset zoom, check SRUM hourly window row, toggle Tamper Only filter
+  await page.getByTestId("timeline-reset-zoom-btn").click();
+  await expect(page.getByTestId("timeline-zoom-level")).toContainText("1.0×");
+  await page.getByTestId("timeline-row-evt-lab-10-srum-exfil").click();
+  await expect(page.getByTestId("inspector-panel")).toContainText("03:00–04:00 UTC");
+
+  await page.getByTestId("timeline-toggle-tamper-btn").click();
+  await expect(page.getByTestId("timeline-row-evt-lab-09-evtx-clear")).toBeVisible();
+  await page.getByTestId("timeline-toggle-tamper-btn").click();
+
+  // Visit all 10 screens cleanly
   for (const screenId of SCREEN_IDS) {
     await page.getByTestId(`nav-${screenId}`).click();
     await expect(page.getByTestId("screen-heading")).toBeVisible();
   }
-
-  await page.getByTestId("toggle-inspector-btn").click();
-  await expect(page.getByTestId("inspector-panel")).toBeHidden();
-  await page.getByTestId("toggle-inspector-btn").click();
-  await expect(page.getByTestId("inspector-panel")).toBeVisible();
 
   expect(consoleErrors).toEqual([]);
 });

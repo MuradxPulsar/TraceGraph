@@ -32,3 +32,17 @@ Every milestone records command outputs, Playwright browser verification, manual
 | Playwright browser verification (`1280x720`, zero console errors, interactive controls) | PASS | `npm run test:e2e`: `1 passed` (`3.0s`, `tests/e2e/smoke.spec.ts`); verified case search, New Case dialog, case switching, preset image hashing (`100%`), attaching evidence, 8-artifact matrix with `Amcache`/`ShimCache` presence disclaimers, all 10 nav screens, Inspector toggle; 0 console/page errors. |
 | Manual native-window verification (`npm run tauri dev`) | MANUAL, pending user | Native window launch to be run manually by user in normal desktop session. |
 | Screenshots saved (`docs/screenshots/milestone-b-*.png`) | PASS | `docs/screenshots/milestone-b-cases.png`, `docs/screenshots/milestone-b-evidence.png` captured and visually inspected. |
+
+---
+
+## Milestone C — Correlated Forensic Timeline (D3)
+
+| Acceptance Item | Result | Evidence |
+|---|---|---|
+| Typecheck (`npm run typecheck`) | PASS | `tsc --noEmit` exited with code `0` (zero errors). |
+| Lint (`npm run lint`) | PASS | `eslint .` exited with code `0` (zero errors, zero warnings). |
+| Unit tests (`npm test`) including Timeline lanes, tamper bands, 534 events & Honesty Rules | PASS | `vitest run`: `5` test files, `14` tests passed (`mockClient.test.ts`, `honesty.test.tsx`, `appShell.test.tsx`, `milestoneB.test.tsx`, `milestoneC.test.tsx`). |
+| Production build (`npm run build`) | PASS | `tsc --noEmit && vite build` exited with code `0` (`dist/` built in `4.79s`). |
+| Playwright browser verification (`1280x720`, zero console errors, zoom/focus/click-to-Inspect) | PASS | `npm run test:e2e`: `1 passed` (`2.7s`, `tests/e2e/smoke.spec.ts`); verified 534 events, red tamper bands, zoom `2.0×` / focus tamper window `18.5×` / reset `1.0×`, marker click -> Inspector (`Inference` + `Amcache` presence note), SRUM `03:00–04:00 UTC` hourly bucket, Tamper Only filter; 0 console/page errors. |
+| Manual native-window verification (`npm run tauri dev`) | MANUAL, pending user | Native window launch to be run manually by user in normal desktop session. |
+| Screenshots saved (`docs/screenshots/milestone-c-*.png`) | PASS | `docs/screenshots/milestone-c-timeline.png` captured and visually inspected. |

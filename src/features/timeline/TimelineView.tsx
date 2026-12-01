@@ -1,0 +1,722 @@
+import * as d3 from "d3";
+import {
+  AlertTriangle,
+  Crosshair,
+  Filter,
+  RotateCcw,
+  Search,
+  ShieldAlert,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArtifactSourcePill,
+  ConfidenceBadge,
+  InferenceBadge,
+  SrumWindowBadge,
+  UtcTimestamp,
+} from "@/components/shared/HonestyBadges";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  formatSrumHourlyWindow,
+  formatUtcTimestamp,
+  isPresenceOnlyArtifact,
+  PRESENCE_EVIDENCE_NOTE,
+} from "@/lib/honesty";
+import { cn, formatBytes } from "@/lib/utils";
+import { useTraceStore } from "@/store/useTraceStore";
+import type { ArtifactSource, TimelineEvent } from "@/types/forensics";
+
+const TIMELINE_LANES: ArtifactSource[] = [
+  "Correlated",
+  "EVTX",
+  "$UsnJrnl",
+  "MFT",
+  "Prefetch",
+  "Amcache",
+  "ShimCache",
+  "SRUM",
+];
+
+const LANE_HEIGHT = 44;
+const TOP_MARGIN = 34;
+const BOTTOM_MARGIN = 26;
+const LEFT_LABEL_WIDTH = 132;
+const SVG_HEIGHT = TOP_MARGIN + TIMELINE_LANES.length * LANE_HEIGHT + BOTTOM_MARGIN;
+
+interface TamperBand {
+  id: string;
+  label: string;
+  startIso: string;
+  endIso: string;
+}
+
+const DEFAULT_TAMPER_BANDS: TamperBand[] = [
+  {
+    id: "band-timestomp",
+    label: "Timestomp ($SI/$FN)",
+    startIso: "2026-11-30T03:10:50.000Z",
+    endIso: "2026-11-30T03:11:35.000Z",
+  },
+  {
+    id: "band-evtx-wipe",
+    label: "EVTX Clear 1102 & USN Reset",
+    startIso: "2026-11-30T03:13:50.000Z",
+    endIso: "2026-11-30T03:18:25.000Z",
+  },
+];
+
+export function TimelineView() {
+  const cases = useTraceStore((s) => s.cases);
+  const activeCaseId = useTraceStore((s) => s.activeCaseId);
+  const timeline = useTraceStore((s) => s.timeline);
+  const inspectorTarget = useTraceStore((s) => s.inspectorTarget);
+  const inspectTarget = useTraceStore((s) => s.inspectTarget);
+  const settings = useTraceStore((s) => s.settings);
+
+  const activeCase = cases.find((c) => c.id === activeCaseId) ?? cases[0];
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+
+  const [chartWidth, setChartWidth] = useState(860);
+  const [zoomTransform, setZoomTransform] = useState<d3.ZoomTransform>(() => d3.zoomIdentity);
+  const [showBenign, setShowBenign] = useState(settings?.showBenignBaseline ?? true);
+  const [tamperOnly, setTamperOnly] = useState(false);
+  const [laneFilter, setLaneFilter] = useState<ArtifactSource | "ALL">("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Observe container width cleanly
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      const next = Math.max(640, Math.floor(el.clientWidth));
+      setChartWidth(next);
+    };
+    updateWidth();
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const filteredEvents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return timeline.filter((ev) => {
+      if (!showBenign && ev.isBenign) return false;
+      if (tamperOnly && !ev.isTamper && ev.kind !== "inference") return false;
+      if (laneFilter !== "ALL" && ev.lane !== laneFilter) return false;
+      if (!q) return true;
+      return (
+        ev.title.toLowerCase().includes(q) ||
+        ev.summary.toLowerCase().includes(q) ||
+        (ev.processName?.toLowerCase().includes(q) ?? false) ||
+        (ev.filePath?.toLowerCase().includes(q) ?? false) ||
+        (ev.mitreId?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [timeline, showBenign, tamperOnly, laneFilter, searchQuery]);
+
+  const timeExtent = useMemo<[Date, Date]>(() => {
+    if (timeline.length === 0) {
+      return [new Date("2026-11-30T01:00:00.000Z"), new Date("2026-11-30T04:00:00.000Z")];
+    }
+    let minMs = Infinity;
+    let maxMs = -Infinity;
+    for (const ev of timeline) {
+      const startMs = Date.parse(ev.timeWindow.start || ev.timestamp);
+      const endMs = Date.parse(ev.timeWindow.end || ev.timestamp);
+      if (startMs < minMs) minMs = startMs;
+      if (endMs > maxMs) maxMs = endMs;
+    }
+    const padMs = Math.max(60_000, Math.round((maxMs - minMs) * 0.04));
+    return [new Date(minMs - padMs), new Date(maxMs + padMs)];
+  }, [timeline]);
+
+  const plotWidth = Math.max(320, chartWidth - LEFT_LABEL_WIDTH - 16);
+
+  const baseScale = useMemo(() => {
+    return d3.scaleUtc().domain(timeExtent).range([0, plotWidth]);
+  }, [timeExtent, plotWidth]);
+
+  const xScale = useMemo(() => {
+    return zoomTransform.rescaleX(baseScale);
+  }, [zoomTransform, baseScale]);
+
+  // Attach D3 zoom & pan behavior
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const selection = d3.select(svg);
+    const zoom = d3
+      .zoom<SVGSVGElement, unknown>()
+      .scaleExtent([1, 48])
+      .translateExtent([
+        [0, 0],
+        [plotWidth, SVG_HEIGHT],
+      ])
+      .extent([
+        [0, 0],
+        [plotWidth, SVG_HEIGHT],
+      ])
+      .filter((event: Event) => {
+        if (event.type === "wheel") return true;
+        const mouseEvt = event as MouseEvent;
+        if (mouseEvt.button !== 0 || mouseEvt.ctrlKey) return false;
+        return Boolean((event as UIEvent).view);
+      })
+      .on("zoom", (event: d3.D3ZoomEvent<SVGSVGElement, unknown>) => {
+        setZoomTransform(event.transform);
+      });
+
+    zoomBehaviorRef.current = zoom;
+    selection.call(zoom);
+    return () => {
+      selection.on(".zoom", null);
+    };
+  }, [plotWidth]);
+
+  const handleZoomBy = (factor: number) => {
+    const svg = svgRef.current;
+    const zoom = zoomBehaviorRef.current;
+    if (!svg || !zoom) return;
+    d3.select(svg).call((sel) => zoom.scaleBy(sel, factor));
+  };
+
+  const handleResetZoom = () => {
+    const svg = svgRef.current;
+    const zoom = zoomBehaviorRef.current;
+    if (!svg || !zoom) return;
+    d3.select(svg).call((sel) => zoom.transform(sel, d3.zoomIdentity));
+  };
+
+  const handleFocusTamperWindow = () => {
+    const svg = svgRef.current;
+    const zoom = zoomBehaviorRef.current;
+    if (!svg || !zoom) return;
+    const focusStart = new Date("2026-11-30T03:09:30.000Z");
+    const focusEnd = new Date("2026-11-30T03:20:00.000Z");
+    const x0 = baseScale(focusStart);
+    const x1 = baseScale(focusEnd);
+    const span = Math.max(10, x1 - x0);
+    const scale = Math.min(48, Math.max(1, plotWidth / span));
+    const tx = -x0 * scale;
+    const nextTransform = d3.zoomIdentity.translate(tx, 0).scale(scale);
+    d3.select(svg).call((sel) => zoom.transform(sel, nextTransform));
+  };
+
+  const ticks = useMemo(() => {
+    return xScale.ticks(7).map((date) => ({
+      date,
+      x: xScale(date),
+      label: formatUtcTimestamp(date.toISOString(), false).replace(" UTC", ""),
+    }));
+  }, [xScale]);
+
+  const selectedEventId = inspectorTarget?.type === "event" ? inspectorTarget.item.id : null;
+
+  // Separate SRUM hourly blocks from point events & prioritize non-benign markers on top
+  const { srumBuckets, pointEvents } = useMemo(() => {
+    const srum: TimelineEvent[] = [];
+    const points: TimelineEvent[] = [];
+    for (const ev of filteredEvents) {
+      if (ev.lane === "SRUM" || ev.granularity === "hourly") {
+        srum.push(ev);
+      } else {
+        points.push(ev);
+      }
+    }
+    // Draw benign dots first so forensic/tamper/inference markers always sit visibly on top
+    points.sort((a, b) => Number(b.isBenign) - Number(a.isBenign));
+    return { srumBuckets: srum, pointEvents: points };
+  }, [filteredEvents]);
+
+  // Visible domain for fast viewport culling (keeps 500+ events responsive at any zoom)
+  const [domainStart, domainEnd] = xScale.domain();
+  const domainStartMs = domainStart?.getTime() ?? 0;
+  const domainEndMs = domainEnd?.getTime() ?? Infinity;
+
+  const visiblePoints = useMemo(() => {
+    return pointEvents.filter((ev) => {
+      const t = Date.parse(ev.timestamp);
+      return t >= domainStartMs && t <= domainEndMs;
+    });
+  }, [pointEvents, domainStartMs, domainEndMs]);
+
+  const feedEvents = useMemo(() => {
+    // Prioritize non-benign/tamper/inference events first in the quick-inspect list, then chronological
+    const nonBenign = filteredEvents.filter((e) => !e.isBenign);
+    const benign = filteredEvents.filter((e) => e.isBenign);
+    return [...nonBenign, ...benign].slice(0, 120);
+  }, [filteredEvents]);
+
+  const tamperBands = activeCase?.isDemo ? DEFAULT_TAMPER_BANDS : [];
+
+  return (
+    <div className="mx-auto flex max-w-6xl flex-col gap-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="mb-1 flex items-center gap-2">
+            <Badge variant="accent">Screen 3</Badge>
+            <span className="font-forensic text-xs text-[#8A91A3]">
+              {activeCase?.hostName ?? "WIN-LAB01"} · {filteredEvents.length} / {timeline.length}{" "}
+              events · UTC
+            </span>
+          </div>
+          <h2
+            data-testid="screen-heading"
+            className="text-xl font-semibold tracking-tight text-[#E6E8EE]"
+          >
+            Correlated Forensic Timeline
+          </h2>
+          <p className="mt-1 text-sm text-[#8A91A3]">
+            Scroll or drag to zoom and pan across artifact lanes. Red tamper bands mark
+            anti-forensic disruptions; SRUM network usage renders strictly as hourly UTC windows.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="tamper"
+            data-testid="timeline-focus-tamper-btn"
+            onClick={handleFocusTamperWindow}
+          >
+            <Crosshair className="h-3.5 w-3.5" />
+            Focus Tamper Window
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            data-testid="timeline-zoom-in-btn"
+            onClick={() => handleZoomBy(2)}
+            aria-label="Zoom In"
+          >
+            <ZoomIn className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            data-testid="timeline-zoom-out-btn"
+            onClick={() => handleZoomBy(0.5)}
+            aria-label="Zoom Out"
+          >
+            <ZoomOut className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            data-testid="timeline-reset-zoom-btn"
+            onClick={handleResetZoom}
+            aria-label="Reset Zoom"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#1E2330] bg-[#12151C] p-3">
+        <div className="relative min-w-[210px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A91A3]" />
+          <input
+            type="search"
+            data-testid="timeline-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Filter events by process, path, MITRE ID, or description..."
+            className="h-8 w-full rounded-[8px] border border-[#1E2330] bg-[#0B0D12] pl-9 pr-3 text-xs text-[#E6E8EE] placeholder:text-[#8A91A3] focus:border-[#7C5CFF] focus:outline-none"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Filter className="mr-1 h-3.5 w-3.5 text-[#8A91A3]" />
+          <button
+            type="button"
+            data-testid="timeline-toggle-benign-btn"
+            onClick={() => setShowBenign((v) => !v)}
+            className={cn(
+              "rounded-[8px] border px-2.5 py-1 text-xs transition-colors duration-150",
+              showBenign
+                ? "border-[#7C5CFF]/60 bg-[#7C5CFF]/15 text-[#E6E8EE]"
+                : "border-[#1E2330] bg-[#0B0D12] text-[#8A91A3]",
+            )}
+          >
+            Benign Baseline ({timeline.filter((e) => e.isBenign).length})
+          </button>
+
+          <button
+            type="button"
+            data-testid="timeline-toggle-tamper-btn"
+            onClick={() => setTamperOnly((v) => !v)}
+            className={cn(
+              "rounded-[8px] border px-2.5 py-1 text-xs transition-colors duration-150",
+              tamperOnly
+                ? "border-[#FF4D5E]/60 bg-[#FF4D5E]/15 text-[#FF4D5E]"
+                : "border-[#1E2330] bg-[#0B0D12] text-[#8A91A3]",
+            )}
+          >
+            Tamper &amp; Inference Only
+          </button>
+
+          <select
+            aria-label="Filter by artifact lane"
+            data-testid="timeline-lane-select"
+            value={laneFilter}
+            onChange={(e) => setLaneFilter(e.target.value as ArtifactSource | "ALL")}
+            className="h-7 rounded-[8px] border border-[#1E2330] bg-[#0B0D12] px-2 text-xs text-[#E6E8EE] focus:border-[#7C5CFF] focus:outline-none"
+          >
+            <option value="ALL">All Artifact Lanes</option>
+            {TIMELINE_LANES.map((lane) => (
+              <option key={lane} value={lane}>
+                {lane}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* D3 Multi-Lane Timeline Canvas */}
+      <Card className="overflow-hidden">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-[#1E2330] py-3">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <span className="inline-flex items-center gap-1.5 text-[#E6E8EE]">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#35C7E8]" />
+              Fact Event
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[#FF4D5E]">
+              <span className="h-2.5 w-2.5 rotate-45 border border-dashed border-[#FF4D5E] bg-[#FF4D5E]/30" />
+              Inference / Tamper
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[#35C7E8]">
+              <span className="h-2.5 w-5 rounded-sm border border-[#35C7E8]/60 bg-[#35C7E8]/20" />
+              SRUM Hourly Window
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[#FFB020]">
+              <AlertTriangle className="h-3 w-3" />
+              Amcache/ShimCache = presence evidence, not proof of execution
+            </span>
+          </div>
+          <span
+            data-testid="timeline-zoom-level"
+            className="font-forensic text-[11px] text-[#8A91A3]"
+          >
+            Zoom: {zoomTransform.k.toFixed(1)}× · UTC
+          </span>
+        </CardHeader>
+
+        <div ref={containerRef} className="w-full overflow-hidden bg-[#0B0D12]">
+          <svg
+            ref={svgRef}
+            data-testid="timeline-svg"
+            width={chartWidth}
+            height={SVG_HEIGHT}
+            className="block cursor-grab select-none active:cursor-grabbing"
+          >
+            <defs>
+              <clipPath id="timeline-plot-clip">
+                <rect x={0} y={0} width={plotWidth} height={SVG_HEIGHT} />
+              </clipPath>
+            </defs>
+
+            {/* Left Lane Labels */}
+            <g>
+              {TIMELINE_LANES.map((lane, idx) => {
+                const y = TOP_MARGIN + idx * LANE_HEIGHT;
+                const isPresence = isPresenceOnlyArtifact(lane);
+                return (
+                  <g key={lane} transform={`translate(0, ${y})`}>
+                    <rect
+                      x={0}
+                      y={0}
+                      width={LEFT_LABEL_WIDTH}
+                      height={LANE_HEIGHT}
+                      fill={idx % 2 === 0 ? "#0E1118" : "#0B0D12"}
+                    />
+                    <line
+                      x1={0}
+                      x2={chartWidth}
+                      y1={LANE_HEIGHT}
+                      y2={LANE_HEIGHT}
+                      stroke="#1E2330"
+                      strokeWidth={1}
+                    />
+                    <text
+                      x={12}
+                      y={isPresence ? 19 : 25}
+                      fill={lane === "Correlated" ? "#FF4D5E" : "#E6E8EE"}
+                      fontSize={12}
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight={600}
+                    >
+                      {lane}
+                    </text>
+                    {isPresence && (
+                      <text x={12} y={33} fill="#FFB020" fontSize={9}>
+                        presence only
+                      </text>
+                    )}
+                    {lane === "SRUM" && (
+                      <text x={12} y={37} fill="#35C7E8" fontSize={9}>
+                        hourly window
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+              <line
+                x1={LEFT_LABEL_WIDTH}
+                x2={LEFT_LABEL_WIDTH}
+                y1={0}
+                y2={SVG_HEIGHT}
+                stroke="#1E2330"
+              />
+            </g>
+
+            {/* Plot Area */}
+            <g transform={`translate(${LEFT_LABEL_WIDTH}, 0)`} clipPath="url(#timeline-plot-clip)">
+              {/* Vertical UTC grid lines & axis ticks */}
+              {ticks.map((tick, i) => (
+                <g key={`${tick.label}-${i}`} transform={`translate(${tick.x}, 0)`}>
+                  <line
+                    x1={0}
+                    x2={0}
+                    y1={TOP_MARGIN}
+                    y2={SVG_HEIGHT - BOTTOM_MARGIN}
+                    stroke="#1E2330"
+                    strokeDasharray="2,3"
+                  />
+                  <text
+                    x={0}
+                    y={SVG_HEIGHT - 8}
+                    textAnchor="middle"
+                    fill="#8A91A3"
+                    fontSize={10}
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    {tick.label} UTC
+                  </text>
+                </g>
+              ))}
+
+              {/* Red Tamper Bands */}
+              {tamperBands.map((band) => {
+                const x0 = xScale(new Date(band.startIso));
+                const x1 = xScale(new Date(band.endIso));
+                const width = Math.max(4, x1 - x0);
+                return (
+                  <g key={band.id} data-testid={`tamper-band-${band.id}`}>
+                    <rect
+                      x={x0}
+                      y={TOP_MARGIN}
+                      width={width}
+                      height={TIMELINE_LANES.length * LANE_HEIGHT}
+                      fill="rgba(255, 77, 94, 0.12)"
+                      stroke="rgba(255, 77, 94, 0.45)"
+                      strokeDasharray="4,3"
+                    />
+                    <text
+                      x={x0 + 4}
+                      y={20}
+                      fill="#FF4D5E"
+                      fontSize={10}
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight={600}
+                    >
+                      {band.label}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* SRUM Hourly Window Bars (never single-second points) */}
+              {srumBuckets.map((ev) => {
+                const srumLaneIdx = TIMELINE_LANES.indexOf("SRUM");
+                const y = TOP_MARGIN + srumLaneIdx * LANE_HEIGHT;
+                const x0 = xScale(new Date(ev.timeWindow.start));
+                const x1 = xScale(new Date(ev.timeWindow.end));
+                const barWidth = Math.max(12, x1 - x0);
+                const isSelected = selectedEventId === ev.id;
+                const isHighOutbound = !ev.isBenign;
+                return (
+                  <g
+                    key={ev.id}
+                    data-testid={`timeline-marker-${ev.id}`}
+                    className="cursor-pointer"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={() => inspectTarget({ type: "event", item: ev })}
+                  >
+                    <rect
+                      x={x0}
+                      y={y + (isHighOutbound ? 7 : 22)}
+                      width={barWidth}
+                      height={isHighOutbound ? 14 : 10}
+                      rx={3}
+                      fill={
+                        isHighOutbound ? "rgba(53, 199, 232, 0.35)" : "rgba(53, 199, 232, 0.14)"
+                      }
+                      stroke={isSelected ? "#7C5CFF" : isHighOutbound ? "#35C7E8" : "#35C7E8/40"}
+                      strokeWidth={isSelected ? 2 : 1}
+                    />
+                    {isHighOutbound && barWidth > 55 && (
+                      <text
+                        x={x0 + 6}
+                        y={y + 17}
+                        fill="#E6E8EE"
+                        fontSize={9}
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {formatSrumHourlyWindow(ev.timeWindow)}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Point & Inference Markers */}
+              {visiblePoints.map((ev) => {
+                const laneIdx = TIMELINE_LANES.indexOf(ev.lane);
+                if (laneIdx === -1) return null;
+                const x = xScale(new Date(ev.timestamp));
+                const y = TOP_MARGIN + laneIdx * LANE_HEIGHT + LANE_HEIGHT / 2;
+                const isSelected = selectedEventId === ev.id;
+                const isInference = ev.kind === "inference";
+
+                if (isInference || ev.isTamper) {
+                  return (
+                    <g
+                      key={ev.id}
+                      data-testid={`timeline-marker-${ev.id}`}
+                      transform={`translate(${x}, ${y})`}
+                      className="cursor-pointer"
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={() => inspectTarget({ type: "event", item: ev })}
+                    >
+                      {isInference ? (
+                        <polygon
+                          points="0,-9 9,0 0,9 -9,0"
+                          fill="rgba(255, 77, 94, 0.25)"
+                          stroke={isSelected ? "#7C5CFF" : "#FF4D5E"}
+                          strokeWidth={isSelected ? 2.5 : 1.75}
+                          strokeDasharray="3,2"
+                        />
+                      ) : (
+                        <circle
+                          r={6.5}
+                          fill="#FF4D5E"
+                          stroke={isSelected ? "#7C5CFF" : "#0B0D12"}
+                          strokeWidth={isSelected ? 2.5 : 1.5}
+                        />
+                      )}
+                    </g>
+                  );
+                }
+
+                return (
+                  <circle
+                    key={ev.id}
+                    data-testid={`timeline-marker-${ev.id}`}
+                    cx={x}
+                    cy={y}
+                    r={ev.isBenign ? 3 : 5}
+                    fill={
+                      isSelected ? "#7C5CFF" : ev.isBenign ? "rgba(138, 145, 163, 0.42)" : "#35C7E8"
+                    }
+                    stroke={isSelected ? "#E6E8EE" : "none"}
+                    strokeWidth={isSelected ? 1.5 : 0}
+                    className="cursor-pointer"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={() => inspectTarget({ type: "event", item: ev })}
+                  />
+                );
+              })}
+            </g>
+          </svg>
+        </div>
+      </Card>
+
+      {/* Synchronized Timeline Event List */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center justify-between text-sm">
+            <span>Timeline Event Feed ({filteredEvents.length} matching)</span>
+            <span className="font-forensic text-xs font-normal text-[#8A91A3]">
+              Showing {feedEvents.length} prioritized entries · Click any row to inspect
+            </span>
+          </CardTitle>
+          <CardDescription>
+            Forensic tampering and Inference reconstructions appear at top, followed by benign
+            baseline telemetry.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="max-h-72 divide-y divide-[#1E2330] overflow-y-auto rounded-[10px] border border-[#1E2330] bg-[#0B0D12]">
+            {feedEvents.map((ev) => {
+              const isSelected = selectedEventId === ev.id;
+              const isSrum = ev.granularity === "hourly" || ev.lane === "SRUM";
+              const isPresence = ev.sources.some(isPresenceOnlyArtifact);
+              return (
+                <button
+                  key={ev.id}
+                  type="button"
+                  data-testid={`timeline-row-${ev.id}`}
+                  onClick={() => inspectTarget({ type: "event", item: ev })}
+                  className={cn(
+                    "flex w-full flex-col gap-1.5 px-4 py-2.5 text-left transition-colors duration-150",
+                    isSelected
+                      ? "bg-[#7C5CFF]/15"
+                      : ev.isTamper || ev.kind === "inference"
+                        ? "bg-[#FF4D5E]/5 hover:bg-[#FF4D5E]/10"
+                        : "hover:bg-[#171B24]",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {ev.isTamper && <ShieldAlert className="h-3.5 w-3.5 text-[#FF4D5E]" />}
+                      <Badge variant={ev.isTamper ? "tamper" : "neutral"}>{ev.lane}</Badge>
+                      <InferenceBadge kind={ev.kind} />
+                      <ConfidenceBadge confidence={ev.confidence} />
+                      {isPresence && <Badge variant="amber">{PRESENCE_EVIDENCE_NOTE}</Badge>}
+                      {ev.mitreId && (
+                        <span className="font-forensic text-[11px] text-[#35C7E8]">
+                          {ev.mitreId}
+                        </span>
+                      )}
+                    </div>
+
+                    {isSrum ? (
+                      <SrumWindowBadge window={ev.timeWindow} includeDate />
+                    ) : (
+                      <UtcTimestamp iso={ev.timestamp} />
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[#E6E8EE]">{ev.title}</span>
+                    <div className="flex flex-wrap gap-1">
+                      {ev.sources.map((src) => (
+                        <ArtifactSourcePill key={src} source={src} />
+                      ))}
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-[#8A91A3]">
+                    {ev.summary}
+                    {isSrum && ev.srumBytesOutbound !== undefined
+                      ? ` (${formatBytes(ev.srumBytesOutbound)} outbound)`
+                      : ""}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -22,8 +22,8 @@ describe("App Shell & Navigation", () => {
     expect(screen.getByTestId("topbar-integrity-status")).toHaveTextContent("Tampering Detected");
     expect(screen.getByTestId("screen-heading")).toHaveTextContent("Case Manager");
 
-    // Navigate to Timeline preview where Ghost Node & SRUM cards are rendered
-    await user.click(screen.getByTestId("nav-timeline"));
+    // Navigate to Graph preview where Ghost Node & SRUM cards are rendered
+    await user.click(screen.getByTestId("nav-graph"));
 
     const ghostCard = await screen.findByTestId("ghost-preview-node-ghost-mimikatz-proc");
     expect(within(ghostCard).getByTestId("inference-badge")).toHaveTextContent("Inference");
@@ -47,7 +47,7 @@ describe("App Shell & Navigation", () => {
       );
     });
 
-    await user.click(screen.getByTestId("inspect-srum-btn"));
+    await user.click(screen.getByTestId("timeline-row-evt-lab-10-srum-exfil"));
     expect(screen.getByTestId("inspector-title")).toHaveTextContent("SRUM outbound spike");
 
     await user.click(screen.getByTestId("toggle-inspector-btn"));
