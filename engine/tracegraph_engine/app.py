@@ -293,8 +293,14 @@ def create_app(
                         "kind": n["kind"],
                         "confidence": n["confidence"],
                         "timeWindow": {"start": n["window_start"], "end": n["window_end"]},
-                        **({"mitreId": n["mitre_id"]} if n["mitre_id"] else {}),
+                        "mitreId": n["mitre_id"] if n["mitre_id"] else None,
                         "summary": n["summary"],
+                        **({"why": n["why"]} if n["why"] else {}),
+                        **(
+                            {"knownFalsePositives": n["known_false_positives"]}
+                            if n["known_false_positives"]
+                            else {}
+                        ),
                         "isTamper": bool(n["is_tamper"]),
                         "metadata": json.loads(n["metadata_json"]),
                     }
@@ -306,6 +312,7 @@ def create_app(
                         "source": e["source"],
                         "target": e["target"],
                         "label": e["label"],
+                        **({"why": e["why"]} if e["why"] else {}),
                         "kind": e["kind"],
                         "confidence": e["confidence"],
                         "sources": json.loads(e["sources_json"]),
@@ -326,6 +333,13 @@ def create_app(
                     "caseId": f["case_id"],
                     "title": f["title"],
                     "description": f["description"],
+                    **({"why": f["why"]} if f["why"] else {}),
+                    **(
+                        {"knownFalsePositives": f["known_false_positives"]}
+                        if f["known_false_positives"]
+                        else {}
+                    ),
+                    **({"detectorId": f["detector_id"]} if f["detector_id"] else {}),
                     "severity": f["severity"],
                     "sources": json.loads(f["sources_json"]),
                     "kind": f["kind"],
@@ -475,6 +489,8 @@ def create_app(
                     "sources": json.loads(r["sources_json"]),
                     "language": r["language"],
                     "code": r["code"],
+                    "params": json.loads(r["params_json"] or "{}"),
+                    "isRealDetector": bool(r["is_real_detector"]),
                     "lastModifiedAt": r["last_modified_at"],
                 }
                 for r in rows

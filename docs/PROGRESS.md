@@ -20,3 +20,14 @@
 | **P2-2** | `HttpClient` + Demo/Real toggle + Tauri Rust sidecar manager (zero terminal, auto-restart, no orphan process) + Vitest | Complete | Phase 2 commit | `HttpClient` behind `src/api/client.ts`; Settings `Demo data / Real data` toggle; Job Object teardown |
 | **P2-3** | PyInstaller packaging check + Tauri `externalBin` verification | Complete | Phase 2 commit | `tracegraph-engine.exe` (24.27 MB) + release `tracegraph.exe` built & verified standalone; manual native launch pending user |
 | **P2-4** | Lab VM Image Integration Test (local benign NTFS VHD) + independent Dissect CLI count comparison | Complete | Phase 2 verified | `tracegraph-p2-lab.vhd` ingested via packaged sidecar + UI; counts match Dissect CLI; SHA-256 unchanged |
+
+## Phase 3 — Detection Layer, Ghost Graph & Replay, Rule Editor, Report & 100k Performance
+
+| Milestone | Scope | Status | Commit | Notes |
+|---|---|---|---|---|
+| **P3-1 (Detector 1)** | SQLite schema v2 + Confidence Rule + EVTX Log Gap / Clear (`1102`/`104`) / Multi-Channel / Service Kill | Complete | Phase 3 Det 1 | 4 pos + 3 neg pytest cases (`15/15`); verified on `tracegraph-p2-lab.vhd` + GUI |
+| **P3-2 (Detector 2)** | NTFS `$SI`/`$FN` Timestomp + zeroed sub-second + `$UsnJrnl` copy/installer heuristics | Pending | — | — |
+| **P3-3 (Detector 3)** | `$UsnJrnl` Reset / Truncation vs volume `$MFT` history & sequence gaps | Pending | — | — |
+| **P3-4 (Detector 4)** | Logless Execution (`Prefetch`/`Amcache`/`ShimCache`) + Self-Deleted (`$MFT`/`$UsnJrnl`) | Pending | — | — |
+| **P3-5 (Graph, Replay, Rules)** | Graph Builder (`edge.why`) + Attack Replay from graph + SQLite Rule Editor thresholds | Pending | — | — |
+| **P3-6 (Report, PDF, 100k Perf, E2E)** | Template Report + PDF export + 100k Timeline perf + Full Regression & E2E | Pending | — | — |

@@ -95,3 +95,13 @@ Every milestone records command outputs, Playwright browser verification, manual
 | **P2-4** Real Lab VHD Integration Test & Dissect CLI comparison | PASS | Tested packaged `tracegraph-engine-x86_64-pc-windows-msvc.exe` + Vite GUI (`127.0.0.1:1420`) at `1280x720` on 48.10 MB local NTFS lab VHD (`tracegraph-p2-lab.vhd`, hostname `TRACELAB-VM01`): Dissect raw/CLI counts matched TraceGraph UI/DB (`$MFT`: 131 compact SI/FN rows -> 69 merged `(segment, path)` entries; `$UsnJrnl`: `164 == 164`; `Prefetch`: `3 == 3`; `EVTX`: `2342 == 2342`). Zero console errors. |
 | **P2-4** Read-Only Integrity & Clean Process Teardown | PASS | SHA-256 before (`9E9DB46629CEB06759C8E2363ACD5A41EFDAED6E9266626D446F065E40409234`) == SHA-256 after (`Hash unchanged: True`); `0` leftover `tracegraph-engine*` or `python*` processes after shutdown. |
 | **P2-4** Real-Data UI Screenshots (`docs/screenshots/phase2-real-*.png`) | PASS | `phase2-real-wizard.png`, `phase2-real-timeline.png`, `phase2-real-graph.png`, `phase2-real-findings.png` captured and visually inspected. |
+
+---
+
+## Phase 3 (Detector 1) — EVTX Log Gap, Clear (1102/104), Multi-Channel & Service Kill
+
+| Acceptance Item | Result | Evidence |
+|---|---|---|
+| SQLite v2 migration & Confidence Rule (`why`, `knownFalsePositives`, `params_json`) | PASS | `engine/tracegraph_engine/db.py`, `detectors/common.py`; Inspector renders `Why Flagged` & `Known False Positives` (`src/components/layout/InspectorPanel.tsx`). |
+| Detector 1 unit tests (>= 3 positive, >= 3 negative) | PASS | `engine/tests/test_detector_log_gap.py`: `4` positive + `3` negative tests passed; total Python suite `15/15` green. |
+| Lab VHD verification & GUI (`1280x720`, 0 console errors) | PASS | Fired `Setup` gap (`30844 -> 30861`, `medium`), `System` gap + `104` (`222702 -> 222720`, `high`), and simultaneous multi-channel `Inference` (`T1562.002`, `high`). Screenshots: `docs/screenshots/det1-log-gap.png`, `docs/screenshots/det1-log-integrity.png`. |

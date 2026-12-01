@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 
 from tracegraph_engine.db import utc_now_iso
+from tracegraph_engine.detectors.common import load_detector_configs
+from tracegraph_engine.detectors.log_gap import detect_log_gaps
 from tracegraph_engine.parsers import PRESENCE_EVIDENCE_NOTE, ParsedImageData
 
 
@@ -455,10 +457,8 @@ def correlate_and_store(
             }
         )
 
-    # EVTX records + EventRecordID gap detection + 1102/104 clear detection
-    evtx_by_channel: dict[str, list[Any]] = defaultdict(list)
+    # Build EVTX timeline events + run Detector 1 (Log gap / clear / service kill)
     for idx, ev in enumerate(parsed.evtx_records):
-        evtx_by_channel[ev.channel].append(ev)
         is_clear = ev.event_id in (1102, 104)
         if idx < 250 or is_clear:
             ts = ev.timestamp or fallback_ts
@@ -486,116 +486,20 @@ def correlate_and_store(
                 }
             )
 
-    for ch_name, ch_recs in evtx_by_channel.items():
-        with_ids = sorted(
-            [r for r in ch_recs if r.event_record_id is not None],
-            key=lambda x: x.event_record_id or 0,
-        )
-        missing_total = 0
-        channel_gaps: list[tuple[int, int]] = []
-        for i in range(1, len(with_ids)):
-            prev_r = with_ids[i - 1]
-            curr_r = with_ids[i]
-            prev_id = prev_r.event_record_id or 0
-            curr_id = curr_r.event_record_id or 0
-            if curr_id - prev_id > 1:
-                missing = curr_id - prev_id - 1
-                missing_total += missing
-                channel_gaps.append((prev_id, curr_id))
-                gap_id = f"gap-{case_id}-{ch_name}-{prev_id}-{curr_id}"
-                clear_evt = curr_r.event_id if curr_r.event_id in (1102, 104) else None
-                log_gaps.append(
-                    {
-                        "id": gap_id,
-                        "channel": ch_name,
-                        "start_record_id": prev_id,
-                        "end_record_id": curr_id,
-                        "missing_count": missing,
-                        "clear_event_id": clear_evt,
-                        "cleared_by_user": curr_r.raw.get("SubjectUserName"),
-                        "window_start": prev_r.timestamp or fallback_ts,
-                        "window_end": curr_r.timestamp or fallback_ts,
-                        "severity": "critical" if clear_evt == 1102 else "high",
-                        "note": f"{ch_name} EventRecordID jumped {prev_id} -> {curr_id} ({missing} records missing).",
-                    }
-                )
-                findings.append(
-                    {
-                        "id": f"{case_id}-fnd-gap-{ch_name}-{prev_id}",
-                        "title": f"{ch_name} Log Gap: EventRecordID {prev_id} → {curr_id}",
-                        "description": f"{missing} EventRecordIDs missing in {ch_name}" + (f" (Event ID {clear_evt})." if clear_evt else "."),
-                        "severity": "critical" if clear_evt else "high",
-                        "sources": ["EVTX"],
-                        "kind": "fact",
-                        "confidence": "high",
-                        "window_start": prev_r.timestamp or fallback_ts,
-                        "window_end": curr_r.timestamp or fallback_ts,
-                        "mitre_id": "T1070.001",
-                        "mitre_tactic": "Defense Evasion",
-                        "affected_asset": f"{parsed.hostname} / {ch_name}",
-                        "related_node_ids": [],
-                        "related_event_ids": [],
-                        "recommendation": "Correlate Prefetch, $UsnJrnl, and $MFT across the missing window.",
-                    }
-                )
-
-        # Standalone 1102 / 104 clears even if preceding record wasn't present
-        for r in ch_recs:
-            if r.event_id in (1102, 104) and not any(g["window_end"] == (r.timestamp or fallback_ts) for g in log_gaps):
-                gap_id = f"gap-{case_id}-{ch_name}-clear-{r.event_record_id or 0}"
-                log_gaps.append(
-                    {
-                        "id": gap_id,
-                        "channel": ch_name,
-                        "start_record_id": max(0, (r.event_record_id or 1) - 1),
-                        "end_record_id": r.event_record_id or 1,
-                        "missing_count": 1,
-                        "clear_event_id": r.event_id,
-                        "cleared_by_user": r.raw.get("SubjectUserName"),
-                        "window_start": r.timestamp or fallback_ts,
-                        "window_end": r.timestamp or fallback_ts,
-                        "severity": "critical",
-                        "note": f"Explicit log clear Event ID {r.event_id} observed in {ch_name}.",
-                    }
-                )
-
-        # Build 24 heatmap buckets for UI
-        observed = len(ch_recs)
-        total_expected = observed + missing_total
-        min_id = with_ids[0].event_record_id if with_ids else 1
-        max_id = with_ids[-1].event_record_id if with_ids else max(24, observed)
-        span = max(24, (max_id - min_id + 1))
-        step = max(1, span // 24)
-        buckets = []
-        for b in range(24):
-            b_start = min_id + b * step
-            b_end = b_start + step - 1
-            bucket_missing = sum(1 for g0, g1 in channel_gaps if not (g1 < b_start or g0 > b_end))
-            has_clear = any(
-                r.event_id in (1102, 104)
-                and r.event_record_id is not None
-                and b_start <= r.event_record_id <= b_end
-                for r in ch_recs
-            )
-            buckets.append(
-                {
-                    "bucketIndex": b,
-                    "startRecordId": b_start,
-                    "endRecordId": b_end,
-                    "status": "cleared" if has_clear else ("gap" if bucket_missing > 0 else "present"),
-                    "missingCount": bucket_missing,
-                }
-            )
-        log_channels.append(
-            {
-                "channel": ch_name,
-                "totalExpectedRecords": total_expected,
-                "observedRecords": observed,
-                "missingRecords": missing_total,
-                "integrityStatus": "tampered" if (missing_total > 0 or any(r.event_id in (1102, 104) for r in ch_recs)) else "intact",
-                "buckets": buckets,
-            }
-        )
+    detector_configs = load_detector_configs(conn)
+    log_gap_res = detect_log_gaps(
+        case_id=case_id,
+        host_node_id=host_node_id,
+        parsed=parsed,
+        fallback_ts=fallback_ts,
+        config=detector_configs.get("rule-001"),
+    )
+    log_gaps.extend(log_gap_res.log_gaps)
+    log_channels.extend(log_gap_res.log_channels)
+    findings.extend(log_gap_res.findings)
+    events.extend(log_gap_res.events)
+    nodes.extend(log_gap_res.nodes)
+    edges.extend(log_gap_res.edges)
 
     # Persist derived rows
     conn.executemany(
@@ -639,8 +543,8 @@ def correlate_and_store(
         """
         INSERT INTO graph_nodes (
             id, case_id, label, node_type, sources_json, kind, confidence,
-            window_start, window_end, mitre_id, summary, is_tamper, metadata_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            window_start, window_end, mitre_id, summary, why, known_false_positives, is_tamper, metadata_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         [
             (
@@ -655,6 +559,8 @@ def correlate_and_store(
                 n["window_end"],
                 n["mitre_id"],
                 n["summary"],
+                n.get("why", ""),
+                n.get("known_false_positives", ""),
                 n["is_tamper"],
                 json.dumps(n["metadata"]),
             )
@@ -665,8 +571,8 @@ def correlate_and_store(
     conn.executemany(
         """
         INSERT INTO graph_edges (
-            id, case_id, source, target, label, kind, confidence, sources_json, window_start, window_end
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            id, case_id, source, target, label, why, kind, confidence, sources_json, window_start, window_end
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         [
             (
@@ -675,6 +581,7 @@ def correlate_and_store(
                 ed["source"],
                 ed["target"],
                 ed["label"],
+                ed.get("why", ed["label"]),
                 ed["kind"],
                 ed["confidence"],
                 json.dumps(ed["sources"]),
@@ -688,10 +595,11 @@ def correlate_and_store(
     conn.executemany(
         """
         INSERT INTO findings (
-            id, case_id, title, description, severity, sources_json, kind, confidence,
+            id, case_id, title, description, why, known_false_positives, detector_id,
+            severity, sources_json, kind, confidence,
             window_start, window_end, mitre_id, mitre_tactic, affected_asset,
             related_node_ids_json, related_event_ids_json, recommendation
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         [
             (
@@ -699,6 +607,9 @@ def correlate_and_store(
                 case_id,
                 f["title"],
                 f["description"],
+                f.get("why", f["description"]),
+                f.get("known_false_positives", ""),
+                f.get("detector_id"),
                 f["severity"],
                 json.dumps(f["sources"]),
                 f["kind"],
@@ -763,10 +674,11 @@ def correlate_and_store(
         ],
     )
 
+    total_ghost_nodes = sum(1 for n in nodes if n["kind"] == "inference")
     integrity_status = (
         "tampering-detected"
-        if (timestomped or ghost_count > 0 or log_gaps)
-        else "verified"
+        if (timestomped or total_ghost_nodes > 0 or log_gaps or any(f["severity"] == "critical" for f in findings))
+        else ("anomalies-found" if findings else "verified")
     )
     conn.execute(
         "UPDATE cases SET host_name = ?, os_version = ?, integrity_status = ?, updated_at = ? WHERE id = ?",
@@ -779,7 +691,7 @@ def correlate_and_store(
         "prefetch_count": len(parsed.prefetch_records),
         "evtx_count": len(parsed.evtx_records),
         "events_count": len(events),
-        "ghost_nodes": ghost_count,
+        "ghost_nodes": total_ghost_nodes,
         "findings_count": len(findings),
         "log_gaps_count": len(log_gaps),
     }

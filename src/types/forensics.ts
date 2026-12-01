@@ -109,6 +109,8 @@ export interface GraphNode {
   timeWindow: TimeWindow;
   mitreId?: string;
   summary: string;
+  why?: string;
+  knownFalsePositives?: string;
   isTamper?: boolean;
   metadata: Record<string, string | number | boolean>;
 }
@@ -118,6 +120,7 @@ export interface GraphEdge {
   source: string;
   target: string;
   label: string;
+  why?: string;
   kind: EvidenceKind;
   confidence: ConfidenceLevel;
   sources: ArtifactSource[];
@@ -134,6 +137,9 @@ export interface Finding {
   caseId: string;
   title: string;
   description: string;
+  why?: string;
+  knownFalsePositives?: string;
+  detectorId?: string;
   severity: SeverityLevel;
   sources: ArtifactSource[];
   kind: EvidenceKind;
@@ -196,6 +202,8 @@ export interface Rule {
   sources: ArtifactSource[];
   language: "yaml" | "sigma-like";
   code: string;
+  params?: Record<string, number | string | boolean>;
+  isRealDetector?: boolean;
   lastModifiedAt: string;
 }
 

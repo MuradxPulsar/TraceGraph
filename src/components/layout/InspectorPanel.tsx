@@ -106,6 +106,24 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
           <p className="text-xs leading-relaxed text-[#E6E8EE]/90">{node.summary}</p>
         </div>
 
+        {node.why && (
+          <div className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-3">
+            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+              Why Flagged
+            </div>
+            <p className="text-xs leading-relaxed text-[#E6E8EE]/90">{node.why}</p>
+          </div>
+        )}
+
+        {node.knownFalsePositives && (
+          <div className="rounded-[10px] border border-[#FFB020]/30 bg-[#FFB020]/5 p-3">
+            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#FFB020]">
+              Known False Positives
+            </div>
+            <p className="text-xs leading-relaxed text-[#E6E8EE]/85">{node.knownFalsePositives}</p>
+          </div>
+        )}
+
         <MetadataTable metadata={node.metadata} />
       </div>
     );
@@ -212,6 +230,30 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
           </div>
           <p className="text-xs leading-relaxed text-[#E6E8EE]/90">{f.description}</p>
         </div>
+
+        {f.why && (
+          <div
+            data-testid="inspector-why"
+            className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-3"
+          >
+            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+              Why Flagged
+            </div>
+            <p className="text-xs leading-relaxed text-[#E6E8EE]/90">{f.why}</p>
+          </div>
+        )}
+
+        {f.knownFalsePositives && (
+          <div
+            data-testid="inspector-false-positives"
+            className="rounded-[10px] border border-[#FFB020]/30 bg-[#FFB020]/5 p-3"
+          >
+            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#FFB020]">
+              Known False Positives
+            </div>
+            <p className="text-xs leading-relaxed text-[#E6E8EE]/85">{f.knownFalsePositives}</p>
+          </div>
+        )}
 
         <div className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-3">
           <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
