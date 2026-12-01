@@ -11,8 +11,13 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from tracegraph_engine import __version__
+from tracegraph_engine.analyzer import correlate_and_store
 from tracegraph_engine.custody import append_custody_event
 from tracegraph_engine.db import Database, utc_now_iso
+from tracegraph_engine.graph_builder import (
+    build_replay_from_graph,
+    reconstruct_parsed_from_db,
+)
 from tracegraph_engine.jobs import JobManager
 
 
@@ -35,6 +40,10 @@ class ToggleRuleBody(BaseModel):
 
 class UpdateRuleCodeBody(BaseModel):
     code: str
+
+
+class UpdateRuleParamsBody(BaseModel):
+    params: dict[str, int | float | bool | str]
 
 
 def create_app(
@@ -420,25 +429,32 @@ def create_app(
     def get_replay(case_id: str) -> list[dict[str, Any]]:
         with db.session() as conn:
             _ensure_case_exists(conn, case_id)
-            findings = get_findings(case_id)
-            steps = []
-            for idx, f in enumerate(findings, start=1):
-                steps.append(
-                    {
-                        "stepNumber": idx,
-                        "timestamp": f["timeWindow"]["start"],
-                        "title": f["title"],
-                        "narrative": f["description"],
-                        "kind": f["kind"],
-                        "confidence": f["confidence"],
-                        "sources": f["sources"],
-                        **({"mitreId": f["mitreId"]} if f.get("mitreId") else {}),
-                        "activeNodeIds": f["relatedNodeIds"],
-                        "activeEdgeIds": [],
-                        "isTamperStep": f["severity"] in ("critical", "high"),
-                    }
-                )
-            return steps
+            return build_replay_from_graph(conn, case_id)
+
+    @app.post("/api/cases/{case_id}/reanalyze", dependencies=[Depends(require_auth)])
+    def reanalyze_case(case_id: str) -> dict[str, int]:
+        with db.session() as conn:
+            _ensure_case_exists(conn, case_id)
+            ev_row = conn.execute(
+                "SELECT id, sha256 FROM evidence WHERE case_id = ? ORDER BY acquired_at DESC LIMIT 1",
+                (case_id,),
+            ).fetchone()
+            if ev_row is None:
+                return {"findings_count": 0}
+            parsed = reconstruct_parsed_from_db(conn, case_id)
+            if parsed is None:
+                return {"findings_count": 0}
+            counts = correlate_and_store(conn, case_id, ev_row["id"], parsed)
+        append_custody_event(
+            db,
+            case_id=case_id,
+            evidence_id=ev_row["id"],
+            who="Examiner",
+            what="REANALYZED_WITH_UPDATED_RULES",
+            sha256=ev_row["sha256"],
+            details=counts,
+        )
+        return counts
 
     @app.get("/api/cases/{case_id}/report", dependencies=[Depends(require_auth)])
     def get_report(case_id: str) -> dict[str, Any]:
@@ -528,6 +544,18 @@ def create_app(
             cur = conn.execute(
                 "UPDATE rules SET code = ?, last_modified_at = ? WHERE id = ?",
                 (body.code, now, rule_id),
+            )
+            if cur.rowcount == 0:
+                raise HTTPException(status_code=404, detail=f"Rule not found: {rule_id}")
+        return next(r for r in get_rules() if r["id"] == rule_id)
+
+    @app.patch("/api/rules/{rule_id}/params", dependencies=[Depends(require_auth)])
+    def update_rule_params(rule_id: str, body: UpdateRuleParamsBody) -> dict[str, Any]:
+        with db.session() as conn:
+            now = utc_now_iso()
+            cur = conn.execute(
+                "UPDATE rules SET params_json = ?, last_modified_at = ? WHERE id = ?",
+                (json.dumps(body.params), now, rule_id),
             )
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail=f"Rule not found: {rule_id}")

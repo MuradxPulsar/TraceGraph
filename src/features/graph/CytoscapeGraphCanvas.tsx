@@ -192,9 +192,34 @@ export function CytoscapeGraphCanvas({
     const map = new Map<string, GraphNode>();
     const defs: ElementDefinition[] = [];
 
-    nodes.forEach((n, idx) => {
+    const colIndex: Record<string, number> = {
+      host: 0,
+      "log-channel": 0,
+      file: 0,
+      process: 0,
+      network: 0,
+      "ghost-process": 0,
+      "ghost-file": 0,
+    };
+
+    nodes.forEach((n) => {
       map.set(n.id, n);
       const preset = NODE_POSITIONS[n.id];
+      let position = preset;
+      if (!position) {
+        let colX = 430;
+        let slotKey = "mid";
+        if (n.nodeType === "host") {
+          colX = 110;
+          slotKey = "host";
+        } else if (n.kind === "inference") {
+          colX = 760;
+          slotKey = "ghost";
+        }
+        const row = colIndex[slotKey] ?? 0;
+        colIndex[slotKey] = row + 1;
+        position = { x: colX, y: 110 + row * 115 };
+      }
       defs.push({
         group: "nodes",
         data: {
@@ -205,7 +230,7 @@ export function CytoscapeGraphCanvas({
           isTamper: n.isTamper ? "true" : "false",
           isStress: "false",
         },
-        position: preset ?? { x: 160 + (idx % 4) * 180, y: 120 + Math.floor(idx / 4) * 120 },
+        position,
       });
     });
 

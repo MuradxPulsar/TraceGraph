@@ -63,6 +63,11 @@ interface TraceState {
   cancelRealIngest: (jobId: string) => Promise<void>;
   toggleRule: (ruleId: string, enabled: boolean) => Promise<void>;
   updateRuleCode: (ruleId: string, code: string) => Promise<void>;
+  updateRuleParams: (
+    ruleId: string,
+    params: Record<string, number | string | boolean>,
+  ) => Promise<void>;
+  reanalyzeActiveCase: () => Promise<void>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   resetDemo: () => Promise<void>;
   setInspectorOpen: (open: boolean) => void;
@@ -307,6 +312,20 @@ export const useTraceStore = create<TraceState>((set, get) => ({
     set((state) => ({
       rules: state.rules.map((r) => (r.id === ruleId ? updated : r)),
     }));
+  },
+
+  updateRuleParams: async (ruleId, params) => {
+    const updated = await apiClient.updateRuleParams(ruleId, params);
+    set((state) => ({
+      rules: state.rules.map((r) => (r.id === ruleId ? updated : r)),
+    }));
+  },
+
+  reanalyzeActiveCase: async () => {
+    const { activeCaseId, refreshActiveCase } = get();
+    if (!activeCaseId) return;
+    await apiClient.reanalyzeCase(activeCaseId);
+    await refreshActiveCase();
   },
 
   updateSettings: async (patch) => {

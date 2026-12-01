@@ -251,6 +251,38 @@ export function GhostGraphView() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Edge Causality Rationale */}
+      {filteredEdges.length > 0 && (
+        <Card data-testid="graph-edges-rationale">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">
+              Causal Edge Rationale ({filteredEdges.length})
+            </CardTitle>
+            <CardDescription>
+              Every directed edge documents why two entities or Ghost Nodes are correlated.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            {filteredEdges.map((edge) => (
+              <div
+                key={edge.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#1E2330] bg-[#0B0D12] px-3 py-2 text-xs"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={edge.kind === "inference" ? "tamper" : "info"}>
+                    {edge.kind === "inference" ? "Inference Edge" : "Fact Edge"}
+                  </Badge>
+                  <span className="font-forensic text-[11px] text-[#E6E8EE]">{edge.label}</span>
+                </div>
+                <span className="text-[#8A91A3]">
+                  {edge.why ?? `Correlated via ${edge.sources.join(", ")}`}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

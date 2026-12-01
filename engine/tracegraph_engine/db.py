@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 DEFAULT_RULES = [
     {
@@ -409,6 +409,8 @@ class Database:
                     )
             if 2 not in applied:
                 self._apply_migration_v2(conn, now)
+            if 3 not in applied:
+                self._apply_migration_v3(conn, now)
             self._seed_defaults(conn, now)
 
     def _ensure_column(
@@ -441,6 +443,14 @@ class Database:
             )
         conn.execute(
             "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (2, ?)",
+            (now,),
+        )
+
+    def _apply_migration_v3(self, conn: sqlite3.Connection, now: str) -> None:
+        self._ensure_column(conn, "mft_entries", "si_zero_subsec", "INTEGER NOT NULL DEFAULT 0")
+        self._ensure_column(conn, "mft_entries", "fn_zero_subsec", "INTEGER NOT NULL DEFAULT 0")
+        conn.execute(
+            "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (3, ?)",
             (now,),
         )
 

@@ -135,3 +135,13 @@ Every milestone records command outputs, Playwright browser verification, manual
 | Detector 4 implementation + SRUM cheap hook & TODO | PASS | `engine/tracegraph_engine/detectors/logless_exec.py` (`T1070.004`/`T1204`); Amcache/ShimCache restricted to `"presence evidence, not proof of execution"`. |
 | Detector 4 unit tests (>= 3 positive, >= 3 negative) | PASS | `engine/tests/test_detector_logless_exec.py`: `3` positive + `3` negative tests (4688+MFT negative & presence-only negative); total `33/33` pytest passed. |
 | Lab VHD verification & GUI (`1280x720`, 0 console errors) | PASS | Fired `Reconstructed Deleted Binary Execution: LABTOOL.EXE` (`Inference`, `high` confidence, `Prefetch`+`$UsnJrnl FILE_DELETE`+`MFT`), plus `CMD.EXE` and `POWERSHELL.EXE` (`medium`). Screenshot: `docs/screenshots/det4-logless-exec.png`. |
+
+---
+
+## Phase 3 (P3-5) — Graph Builder (`edge.why`), Attack Replay & SQLite Rule Editor
+
+| Acceptance Item | Result | Evidence |
+|---|---|---|
+| Graph Builder corroboration & `edge.why` + Confidence Rule docs | PASS | `engine/tracegraph_engine/graph_builder.py` links Ghost Nodes to corroborating Prefetch/EVTX/USN nodes with explicit `why` on every edge; Rule Editor & code document Confidence Rule (`high` 2+ families, `medium` 1 strong, `low` ambiguous). |
+| Attack Replay from real Graph & SQLite Rule Params + Re-analyze | PASS | `engine/tests/test_graph_replay_rules.py` (`34/34` pytest); `PATCH /api/rules/{id}/params` + `POST /api/cases/{id}/reanalyze` tested end-to-end. |
+| Live GUI verification (`1280x720`, 0 console errors) | PASS | Verified layered Ghost Graph + `Causal Edge Rationale`, Attack Replay step-by-step subgraph highlighting, and Rule Editor SQLite thresholds + Re-analyze. Screenshots: `docs/screenshots/p3-5-graph.png`, `docs/screenshots/p3-5-replay.png`, `docs/screenshots/p3-5-rules.png`. |

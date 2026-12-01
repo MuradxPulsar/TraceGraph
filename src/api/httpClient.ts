@@ -240,6 +240,23 @@ export class HttpClient implements TraceGraphClient {
     });
   }
 
+  async updateRuleParams(
+    ruleId: string,
+    params: Record<string, number | string | boolean>,
+  ): Promise<Rule> {
+    return this.request<Rule>(`/api/rules/${encodeURIComponent(ruleId)}/params`, {
+      method: "PATCH",
+      body: JSON.stringify({ params }),
+    });
+  }
+
+  async reanalyzeCase(caseId: string): Promise<Record<string, number>> {
+    return this.request<Record<string, number>>(
+      `/api/cases/${encodeURIComponent(caseId)}/reanalyze`,
+      { method: "POST" },
+    );
+  }
+
   async getReport(caseId: string): Promise<ReportData> {
     return this.request<ReportData>(`/api/cases/${encodeURIComponent(caseId)}/report`);
   }

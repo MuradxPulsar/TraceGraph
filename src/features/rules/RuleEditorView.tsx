@@ -12,16 +12,25 @@ export function RuleEditorView() {
   const rules = useTraceStore((s) => s.rules);
   const toggleRule = useTraceStore((s) => s.toggleRule);
   const updateRuleCode = useTraceStore((s) => s.updateRuleCode);
+  const updateRuleParams = useTraceStore((s) => s.updateRuleParams);
+  const reanalyzeActiveCase = useTraceStore((s) => s.reanalyzeActiveCase);
+  const dataMode = useTraceStore((s) => s.dataMode);
+  const activeCaseId = useTraceStore((s) => s.activeCaseId);
 
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(rules[0]?.id ?? null);
   const activeRule = rules.find((r) => r.id === selectedRuleId) ?? rules[0] ?? null;
 
   const [draftCode, setDraftCode] = useState(activeRule?.code ?? "");
+  const [draftParams, setDraftParams] = useState<Record<string, number | string | boolean>>(
+    activeRule?.params ?? {},
+  );
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [reanalyzing, setReanalyzing] = useState(false);
 
   useEffect(() => {
     if (activeRule) {
       setDraftCode(activeRule.code);
+      setDraftParams(activeRule.params ?? {});
       setStatusMessage(null);
     }
   }, [activeRule?.id, activeRule]);
@@ -44,26 +53,77 @@ export function RuleEditorView() {
     setStatusMessage(`Saved changes to ${activeRule.name}`);
   };
 
+  const handleSaveParams = async () => {
+    if (!activeRule) return;
+    await updateRuleParams(activeRule.id, draftParams);
+    setStatusMessage(`Saved detector thresholds to SQLite for ${activeRule.name}`);
+  };
+
+  const handleReanalyze = async () => {
+    if (!activeCaseId || dataMode !== "real") return;
+    setReanalyzing(true);
+    try {
+      await reanalyzeActiveCase();
+      setStatusMessage("Re-analyzed active case using updated SQLite detector thresholds.");
+    } finally {
+      setReanalyzing(false);
+    }
+  };
+
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
-      <div>
-        <div className="mb-1 flex items-center gap-2">
-          <Badge variant="accent">Screen 8</Badge>
-          <span className="font-forensic text-xs text-[#8A91A3]">
-            {rules.filter((r) => r.enabled).length} / {rules.length} rules active · UI-only editor
-          </span>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="mb-1 flex items-center gap-2">
+            <Badge variant="accent">Screen 8</Badge>
+            <span className="font-forensic text-xs text-[#8A91A3]">
+              {rules.filter((r) => r.enabled).length} / {rules.length} detectors active · SQLite
+              persisted
+            </span>
+          </div>
+          <h2
+            data-testid="screen-heading"
+            className="text-xl font-semibold tracking-tight text-[#E6E8EE]"
+          >
+            Rule Editor
+          </h2>
+          <p className="mt-1 text-sm text-[#8A91A3]">
+            Configure real SQLite-backed anti-forensic detectors and thresholds. Free-form
+            YAML/Sigma code remains UI-only preview.
+          </p>
         </div>
-        <h2
-          data-testid="screen-heading"
-          className="text-xl font-semibold tracking-tight text-[#E6E8EE]"
-        >
-          Rule Editor
-        </h2>
-        <p className="mt-1 text-sm text-[#8A91A3]">
-          Enable or inspect anti-forensic correlation rules. Rules define how surviving artifacts
-          produce facts or <span className="text-[#FF4D5E]">Inference</span> reconstructions.
-        </p>
+
+        {dataMode === "real" && activeCaseId && (
+          <Button
+            size="sm"
+            variant="secondary"
+            data-testid="reanalyze-case-btn"
+            disabled={reanalyzing}
+            onClick={() => void handleReanalyze()}
+          >
+            {reanalyzing ? "Re-analyzing..." : "Re-analyze Active Case"}
+          </Button>
+        )}
       </div>
+
+      {/* Documented Confidence Policy Banner */}
+      <Card data-testid="confidence-policy-card" className="border-[#7C5CFF]/35 bg-[#7C5CFF]/5">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
+          <div className="font-semibold text-[#E6E8EE]">Standardized Confidence Policy</div>
+          <div className="flex flex-wrap items-center gap-3 text-[#8A91A3]">
+            <span>
+              <strong className="text-[#2ECC8F]">high</strong> = 2+ independent artifact families
+              agree
+            </span>
+            <span>
+              <strong className="text-[#FFB020]">medium</strong> = 1 strong artifact family
+            </span>
+            <span>
+              <strong className="text-[#E6E8EE]">low</strong> = weak or ambiguous heuristic signal
+            </span>
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Rule List */}
@@ -159,6 +219,58 @@ export function RuleEditorView() {
               </CardHeader>
 
               <CardContent className="p-4">
+                {Object.keys(draftParams).length > 0 && (
+                  <div
+                    data-testid="rule-params-panel"
+                    className="mb-4 rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-3"
+                  >
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#E6E8EE]">
+                        Real Detector Thresholds (Persisted in SQLite)
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        data-testid="save-rule-params-btn"
+                        onClick={() => void handleSaveParams()}
+                      >
+                        Save Thresholds
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {Object.entries(draftParams).map(([key, val]) => (
+                        <label
+                          key={key}
+                          className="flex items-center justify-between gap-2 rounded-[8px] border border-[#1E2330] bg-[#12151C] px-2.5 py-1.5 text-xs"
+                        >
+                          <span className="font-forensic text-[11px] text-[#8A91A3]">{key}</span>
+                          <input
+                            type="number"
+                            data-testid={`param-input-${key}`}
+                            value={Number(val)}
+                            onChange={(e) =>
+                              setDraftParams((prev) => ({
+                                ...prev,
+                                [key]: Number(e.target.value),
+                              }))
+                            }
+                            className="w-24 rounded border border-[#1E2330] bg-[#0B0D12] px-2 py-0.5 text-right font-forensic text-xs text-[#E6E8EE] focus:border-[#7C5CFF] focus:outline-none"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="mb-1.5 flex items-center justify-between text-[11px] text-[#8A91A3]">
+                  <span>Rule DSL Definition (UI-only preview)</span>
+                  <span className="font-forensic">
+                    {activeRule.isRealDetector
+                      ? "Backed by native Python detector"
+                      : "Mock / Preview"}
+                  </span>
+                </div>
+
                 <div className="flex overflow-hidden rounded-[10px] border border-[#1E2330] bg-[#0B0D12]">
                   <div
                     aria-hidden="true"

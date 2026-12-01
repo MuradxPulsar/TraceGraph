@@ -46,6 +46,11 @@ export interface TraceGraphClient {
   getRules(): Promise<Rule[]>;
   toggleRule(ruleId: string, enabled: boolean): Promise<Rule>;
   updateRuleCode(ruleId: string, code: string): Promise<Rule>;
+  updateRuleParams(
+    ruleId: string,
+    params: Record<string, number | string | boolean>,
+  ): Promise<Rule>;
+  reanalyzeCase(caseId: string): Promise<Record<string, number>>;
   getReport(caseId: string): Promise<ReportData>;
   getSettings(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
@@ -135,6 +140,8 @@ export const apiClient: TraceGraphClient = {
   getRules: () => activeClient().getRules(),
   toggleRule: (ruleId, enabled) => activeClient().toggleRule(ruleId, enabled),
   updateRuleCode: (ruleId, code) => activeClient().updateRuleCode(ruleId, code),
+  updateRuleParams: (ruleId, params) => activeClient().updateRuleParams(ruleId, params),
+  reanalyzeCase: (caseId) => activeClient().reanalyzeCase(caseId),
   getReport: (caseId) => activeClient().getReport(caseId),
   getSettings: () => activeClient().getSettings(),
   updateSettings: (patch) => activeClient().updateSettings(patch),

@@ -12,6 +12,7 @@ from tracegraph_engine.detectors.log_gap import detect_log_gaps
 from tracegraph_engine.detectors.logless_exec import detect_logless_execution
 from tracegraph_engine.detectors.timestomp import detect_timestomps
 from tracegraph_engine.detectors.usn_reset import detect_usn_reset
+from tracegraph_engine.graph_builder import enrich_corroborated_graph
 from tracegraph_engine.parsers import PRESENCE_EVIDENCE_NOTE, ParsedImageData
 
 
@@ -47,8 +48,9 @@ def correlate_and_store(
         INSERT INTO mft_entries (
             case_id, evidence_id, segment, path, filesize, inuse,
             si_created, si_modified, si_changed, si_accessed,
-            fn_created, fn_modified, fn_changed, fn_accessed, is_timestomped
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            fn_created, fn_modified, fn_changed, fn_accessed,
+            si_zero_subsec, fn_zero_subsec, is_timestomped
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         [
             (
@@ -66,6 +68,8 @@ def correlate_and_store(
                 m.fn_modified,
                 m.fn_changed,
                 m.fn_accessed,
+                int(m.si_zero_subsec),
+                int(m.fn_zero_subsec),
                 int(m.is_timestomped),
             )
             for m in parsed.mft_entries
@@ -376,6 +380,16 @@ def correlate_and_store(
     events.extend(log_gap_res.events)
     nodes.extend(log_gap_res.nodes)
     edges.extend(log_gap_res.edges)
+
+    nodes, edges = enrich_corroborated_graph(
+        case_id=case_id,
+        host_node_id=host_node_id,
+        parsed=parsed,
+        nodes=nodes,
+        edges=edges,
+        findings=findings,
+        fallback_ts=fallback_ts,
+    )
 
     # Persist derived rows
     conn.executemany(

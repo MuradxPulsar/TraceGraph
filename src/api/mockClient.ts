@@ -206,6 +206,28 @@ export class MockClient implements TraceGraphClient {
     return Promise.resolve(updated);
   }
 
+  async updateRuleParams(
+    ruleId: string,
+    params: Record<string, number | string | boolean>,
+  ): Promise<Rule> {
+    let updated: Rule | undefined;
+    this.rules = this.rules.map((r) => {
+      if (r.id === ruleId) {
+        updated = { ...r, params: { ...params }, lastModifiedAt: "2026-11-30T04:36:00.000Z" };
+        return updated;
+      }
+      return r;
+    });
+    if (!updated) {
+      throw new Error(`Rule not found: ${ruleId}`);
+    }
+    return Promise.resolve(updated);
+  }
+
+  async reanalyzeCase(_caseId: string): Promise<Record<string, number>> {
+    return Promise.resolve({ findings_count: 0 });
+  }
+
   async getReport(caseId: string): Promise<ReportData> {
     const caseObj = this.cases.find((c) => c.id === caseId);
     if (!caseObj) {
