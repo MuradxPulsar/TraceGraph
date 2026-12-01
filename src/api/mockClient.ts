@@ -1,0 +1,229 @@
+import type { AddEvidenceInput, CreateCaseInput, TraceGraphClient } from "@/api/client";
+import {
+  createDemoCases,
+  createDemoEvidence,
+  createDemoFindings,
+  createDemoGraphs,
+  createDemoLogIntegrity,
+  createDemoReplaySteps,
+  createDemoReport,
+  createDemoRules,
+  createDemoTimelines,
+  INITIAL_SETTINGS,
+} from "@/api/mockData";
+import type {
+  AppSettings,
+  AttackReplayStep,
+  Case,
+  Evidence,
+  Finding,
+  GraphData,
+  LogIntegrityData,
+  ReportData,
+  Rule,
+  TimelineEvent,
+} from "@/types/forensics";
+
+export class MockClient implements TraceGraphClient {
+  private cases: Case[] = [];
+  private evidenceByCase: Record<string, Evidence[]> = {};
+  private timelinesByCase: Record<string, TimelineEvent[]> = {};
+  private graphsByCase: Record<string, GraphData> = {};
+  private findingsByCase: Record<string, Finding[]> = {};
+  private logIntegrityByCase: Record<string, LogIntegrityData> = {};
+  private replayStepsByCase: Record<string, AttackReplayStep[]> = {};
+  private rules: Rule[] = [];
+  private settings: AppSettings = { ...INITIAL_SETTINGS };
+
+  constructor() {
+    this.seedAll();
+  }
+
+  private seedAll(): void {
+    this.cases = createDemoCases();
+    this.evidenceByCase = createDemoEvidence();
+    this.timelinesByCase = createDemoTimelines();
+    this.graphsByCase = createDemoGraphs();
+    this.findingsByCase = createDemoFindings();
+    this.logIntegrityByCase = createDemoLogIntegrity();
+    this.replayStepsByCase = createDemoReplaySteps();
+    this.rules = createDemoRules();
+    this.settings = { ...INITIAL_SETTINGS };
+  }
+
+  async listCases(): Promise<Case[]> {
+    return Promise.resolve([...this.cases]);
+  }
+
+  async createCase(input: CreateCaseInput): Promise<Case> {
+    const nowIso = "2026-11-30T04:30:00.000Z";
+    const id = `case-${Date.now().toString(36)}`;
+    const newCase: Case = {
+      id,
+      name: input.name.trim(),
+      hostName: input.hostName.trim() || "WIN-NEW01",
+      osVersion: input.osVersion?.trim() || "Windows 11 Pro 24H2",
+      examiner: input.examiner.trim() || "Lab Examiner",
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      evidenceHash: "0000000000000000000000000000000000000000000000000000000000000000",
+      integrityStatus: "verified",
+      summary: input.summary?.trim() || "New triage case awaiting forensic collection.",
+      isDemo: false,
+      stats: {
+        totalEvents: 0,
+        ghostNodes: 0,
+        findingsCritical: 0,
+        logGaps: 0,
+      },
+    };
+    this.cases = [newCase, ...this.cases];
+    this.evidenceByCase[id] = [];
+    this.timelinesByCase[id] = [];
+    this.graphsByCase[id] = {
+      nodes: [
+        {
+          id: `node-host-${id}`,
+          label: newCase.hostName,
+          nodeType: "host",
+          sources: ["MFT"],
+          kind: "fact",
+          confidence: "high",
+          timeWindow: { start: nowIso, end: nowIso },
+          summary: "Host placeholder created with case.",
+          metadata: { hostname: newCase.hostName },
+        },
+      ],
+      edges: [],
+    };
+    this.findingsByCase[id] = [];
+    this.logIntegrityByCase[id] = {
+      caseId: id,
+      usnResetDetected: false,
+      usnFirstRecordAt: nowIso,
+      usnExpectedEarliestAt: nowIso,
+      channels: [],
+      gaps: [],
+    };
+    this.replayStepsByCase[id] = [];
+    return Promise.resolve(newCase);
+  }
+
+  async listEvidence(caseId: string): Promise<Evidence[]> {
+    return Promise.resolve([...(this.evidenceByCase[caseId] ?? [])]);
+  }
+
+  async addEvidence(caseId: string, input: AddEvidenceInput): Promise<Evidence> {
+    const nowIso = "2026-11-30T04:32:00.000Z";
+    const ev: Evidence = {
+      id: `ev-${Date.now().toString(36)}`,
+      caseId,
+      filename: input.filename,
+      sizeBytes: input.sizeBytes,
+      sha256: input.sha256,
+      acquiredAt: nowIso,
+      imageType: input.imageType,
+      detectedArtifacts: input.detectedArtifacts,
+    };
+    this.evidenceByCase[caseId] = [ev, ...(this.evidenceByCase[caseId] ?? [])];
+    this.cases = this.cases.map((c) =>
+      c.id === caseId
+        ? {
+            ...c,
+            evidenceHash: input.sha256,
+            updatedAt: nowIso,
+          }
+        : c,
+    );
+    return Promise.resolve(ev);
+  }
+
+  async getTimeline(caseId: string): Promise<TimelineEvent[]> {
+    return Promise.resolve([...(this.timelinesByCase[caseId] ?? [])]);
+  }
+
+  async getGraph(caseId: string): Promise<GraphData> {
+    const graph = this.graphsByCase[caseId] ?? { nodes: [], edges: [] };
+    return Promise.resolve({
+      nodes: [...graph.nodes],
+      edges: [...graph.edges],
+    });
+  }
+
+  async getFindings(caseId: string): Promise<Finding[]> {
+    return Promise.resolve([...(this.findingsByCase[caseId] ?? [])]);
+  }
+
+  async getLogIntegrity(caseId: string): Promise<LogIntegrityData> {
+    const data = this.logIntegrityByCase[caseId] ?? {
+      caseId,
+      usnResetDetected: false,
+      usnFirstRecordAt: "2026-11-30T00:00:00.000Z",
+      usnExpectedEarliestAt: "2026-11-30T00:00:00.000Z",
+      channels: [],
+      gaps: [],
+    };
+    return Promise.resolve(data);
+  }
+
+  async getAttackReplay(caseId: string): Promise<AttackReplayStep[]> {
+    return Promise.resolve([...(this.replayStepsByCase[caseId] ?? [])]);
+  }
+
+  async getRules(): Promise<Rule[]> {
+    return Promise.resolve([...this.rules]);
+  }
+
+  async toggleRule(ruleId: string, enabled: boolean): Promise<Rule> {
+    let updated: Rule | undefined;
+    this.rules = this.rules.map((r) => {
+      if (r.id === ruleId) {
+        updated = { ...r, enabled, lastModifiedAt: "2026-11-30T04:35:00.000Z" };
+        return updated;
+      }
+      return r;
+    });
+    if (!updated) {
+      throw new Error(`Rule not found: ${ruleId}`);
+    }
+    return Promise.resolve(updated);
+  }
+
+  async updateRuleCode(ruleId: string, code: string): Promise<Rule> {
+    let updated: Rule | undefined;
+    this.rules = this.rules.map((r) => {
+      if (r.id === ruleId) {
+        updated = { ...r, code, lastModifiedAt: "2026-11-30T04:36:00.000Z" };
+        return updated;
+      }
+      return r;
+    });
+    if (!updated) {
+      throw new Error(`Rule not found: ${ruleId}`);
+    }
+    return Promise.resolve(updated);
+  }
+
+  async getReport(caseId: string): Promise<ReportData> {
+    const caseObj = this.cases.find((c) => c.id === caseId);
+    if (!caseObj) {
+      throw new Error(`Case not found: ${caseId}`);
+    }
+    const findings = this.findingsByCase[caseId] ?? [];
+    return Promise.resolve(createDemoReport(caseObj, findings));
+  }
+
+  async getSettings(): Promise<AppSettings> {
+    return Promise.resolve({ ...this.settings });
+  }
+
+  async updateSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
+    this.settings = { ...this.settings, ...patch };
+    return Promise.resolve({ ...this.settings });
+  }
+
+  async resetDemo(): Promise<Case[]> {
+    this.seedAll();
+    return Promise.resolve([...this.cases]);
+  }
+}

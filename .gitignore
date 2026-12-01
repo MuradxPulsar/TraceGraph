@@ -1,0 +1,58 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri
+target/
+src-tauri/target/
+src-tauri/gen/schemas/
+**/*.rs.bk
+Cargo.lock
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Forensic Evidence & Disk/Memory Images (never commit evidence)
+*.E01
+*.e01
+*.Ex01
+*.L01
+*.vhd
+*.vhdx
+*.raw
+*.dd
+*.img
+*.mem
+*.dmp
+*.vmem
+*.evtx
+*.db
+*.sqlite
+*.sqlite3
+*.pf
+*.hive
+$MFT
+$UsnJrnl
+Amcache.hve
+
+# Test & Tooling Artifacts
+coverage/
+playwright-report/
+test-results/
+.eslintcache
+*.tsbuildinfo
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
