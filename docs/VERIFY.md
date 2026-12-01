@@ -60,3 +60,17 @@ Every milestone records command outputs, Playwright browser verification, manual
 | Playwright browser verification (`1280x720`, zero console errors, Cytoscape 500+ nodes & Replay) | PASS | `npm run test:e2e`: `1 passed` (`3.1s`, `tests/e2e/smoke.spec.ts`); verified Ghost Graph legend, filters, +500 baseline nodes stress mode, Ghost Node `Inference` + `Amcache` presence notices in Inspector, Attack Replay step/play/pause & Step 6 SRUM `03:00–04:00 UTC`; 0 console/page errors. |
 | Manual native-window verification (`npm run tauri dev`) | MANUAL, pending user | Native window launch to be run manually by user in normal desktop session. |
 | Screenshots saved (`docs/screenshots/milestone-d-*.png`) | PASS | `docs/screenshots/milestone-d-graph.png`, `docs/screenshots/milestone-d-replay.png` captured and visually inspected. |
+
+---
+
+## Milestone E — Log Integrity, Findings, Rule Editor, Report, Settings & Full 10-Screen Smoke
+
+| Acceptance Item | Result | Evidence |
+|---|---|---|
+| Typecheck (`npm run typecheck`) | PASS | `tsc --noEmit` exited with code `0` (zero errors). |
+| Lint (`npm run lint`) | PASS | `eslint .` exited with code `0` (zero errors, zero warnings; `no-restricted-imports` enforces `src/api/client.ts` boundary). |
+| Unit tests (`npm test`) covering all 10 screens & Honesty Rules | PASS | `vitest run`: `7` test files, `19` tests passed (`mockClient.test.ts`, `honesty.test.tsx`, `appShell.test.tsx`, `milestoneB.test.tsx`, `milestoneC.test.tsx`, `milestoneD.test.tsx`, `milestoneE.test.tsx`). |
+| Production build (`npm run build`) | PASS | `tsc --noEmit && vite build` exited with code `0` (`dist/` built in `5.60s`). |
+| Playwright 10-screen E2E verification (`1280x720`, zero console errors) | PASS | `npm run test:e2e`: `1 passed` (`5.6s`, `tests/e2e/smoke.spec.ts`); visited and exercised all 10 screens (`cases`, `evidence`, `timeline`, `graph`, `log-integrity`, `findings`, `replay`, `rules`, `report`, `settings`); 0 console/page errors. |
+| Manual native-window verification (`npm run tauri dev`) | MANUAL, pending user | Native window launch to be run manually by user in normal desktop session. |
+| Screenshots saved (`docs/screenshots/milestone-e-*.png`) | PASS | `milestone-e-log-integrity.png`, `milestone-e-findings.png`, `milestone-e-rules.png`, `milestone-e-report.png`, `milestone-e-settings.png` captured and visually inspected. |

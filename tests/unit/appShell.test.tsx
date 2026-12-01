@@ -9,7 +9,7 @@ describe("App Shell & Navigation", () => {
     await useTraceStore.getState().resetDemo();
   });
 
-  it("loads Demo Case WIN-LAB01 automatically and enforces Inference badges on preview screen", async () => {
+  it("loads Demo Case WIN-LAB01 automatically and enforces Honesty Rules in Findings", async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -22,14 +22,17 @@ describe("App Shell & Navigation", () => {
     expect(screen.getByTestId("topbar-integrity-status")).toHaveTextContent("Tampering Detected");
     expect(screen.getByTestId("screen-heading")).toHaveTextContent("Case Manager");
 
-    // Navigate to Findings preview where Ghost Node & SRUM cards are rendered
     await user.click(screen.getByTestId("nav-findings"));
 
-    const ghostCard = await screen.findByTestId("ghost-preview-node-ghost-mimikatz-proc");
-    expect(within(ghostCard).getByTestId("inference-badge")).toHaveTextContent("Inference");
+    const inferredFindingRow = await screen.findByTestId("finding-row-fnd-002");
+    expect(within(inferredFindingRow).getByTestId("inference-badge")).toHaveTextContent(
+      "Inference",
+    );
 
-    const srumCard = screen.getByTestId("srum-preview-card");
-    expect(within(srumCard).getByTestId("srum-window-badge")).toHaveTextContent("03:00–04:00 UTC");
+    const srumFindingRow = screen.getByTestId("finding-row-fnd-005");
+    expect(within(srumFindingRow).getByTestId("srum-window-badge")).toHaveTextContent(
+      "03:00–04:00 UTC",
+    );
   });
 
   it("switches screens via sidebar navigation and updates Inspector when clicking artifacts", async () => {

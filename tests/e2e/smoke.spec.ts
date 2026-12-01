@@ -1,19 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const SCREEN_IDS = [
-  "cases",
-  "evidence",
-  "timeline",
-  "graph",
-  "log-integrity",
-  "findings",
-  "replay",
-  "rules",
-  "report",
-  "settings",
-] as const;
-
-test("Milestone D: Ghost Graph (Cytoscape + 500+ nodes) & Attack Replay + all screens with zero console errors", async ({
+test("Full 10-screen TraceGraph smoke test at 1280x720 with interactive verification and zero console errors", async ({
   page,
 }) => {
   const consoleErrors: string[] = [];
@@ -29,68 +16,102 @@ test("Milestone D: Ghost Graph (Cytoscape + 500+ nodes) & Attack Replay + all sc
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
 
+  // 1. Case Manager
+  await expect(page.getByTestId("screen-heading")).toContainText("Case Manager");
   await expect(page.getByTestId("topbar-case-name")).toContainText(
     "LAB-01 Credential Dump & Log Wipe",
   );
+  await expect(page.getByTestId("topbar-integrity-status")).toContainText("Tampering Detected");
 
-  // Screen 4: Ghost Graph
-  await page.getByTestId("nav-graph").click();
-  await expect(page.getByTestId("screen-heading")).toContainText("Ghost Graph");
-  await expect(page.getByTestId("cytoscape-canvas")).toBeVisible();
-  await expect(page.getByTestId("graph-legend")).toBeVisible();
-
-  // Select a Ghost Node card -> verify Inspector shows Inference + Amcache disclaimer
-  await page.getByTestId("graph-node-card-node-ghost-mimikatz-proc").click();
-  await expect(page.getByTestId("inspector-panel")).toContainText("Inference");
-  await expect(page.getByTestId("inspector-panel")).toContainText(
+  // 2. Evidence Wizard
+  await page.getByTestId("nav-evidence").click();
+  await expect(page.getByTestId("screen-heading")).toContainText("Evidence Wizard");
+  await expect(page.getByTestId("presence-badge-Amcache")).toContainText(
     "presence evidence, not proof of execution",
   );
 
-  // Enable +500 baseline nodes stress mode & verify smooth rendering
+  // 3. Timeline
+  await page.getByTestId("nav-timeline").click();
+  await expect(page.getByTestId("screen-heading")).toContainText("Correlated Forensic Timeline");
+  await expect(page.getByTestId("timeline-svg")).toBeVisible();
+  await page.getByTestId("timeline-focus-tamper-btn").click();
+  await page.getByTestId("timeline-marker-evt-lab-06-ghost-mimikatz").click();
+  await expect(page.getByTestId("inspector-panel")).toContainText("Inference");
+
+  // 4. Ghost Graph
+  await page.getByTestId("nav-graph").click();
+  await expect(page.getByTestId("screen-heading")).toContainText("Ghost Graph");
+  await expect(page.getByTestId("cytoscape-canvas")).toBeVisible();
   await page.getByTestId("graph-stress-toggle-btn").click();
   await expect(page.getByTestId("graph-stress-toggle-btn")).toContainText(
     "500+ Node Stress Active",
   );
 
+  // 5. Log Integrity
+  await page.getByTestId("nav-log-integrity").click();
+  await expect(page.getByTestId("screen-heading")).toContainText("Log Integrity");
+  await expect(page.getByTestId("usn-integrity-card")).toContainText(
+    "$UsnJrnl Reset Anomaly Detected",
+  );
+  await page.getByTestId("inspect-gap-gap-sec-1102").click();
+  await expect(page.getByTestId("inspector-title")).toContainText("Security · EventRecordID 1042");
   await page.locator("main").evaluate((el) => {
     el.scrollTop = 0;
   });
-  await page.waitForTimeout(200);
-  await page.screenshot({ path: "docs/screenshots/milestone-d-graph.png" });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: "docs/screenshots/milestone-e-log-integrity.png" });
 
-  // Test confidence & source filters
-  await page.getByTestId("graph-confidence-medium").click();
-  await expect(page.getByTestId("graph-node-card-node-ghost-lsass-access")).toBeVisible();
-  await page.getByTestId("graph-confidence-all").click();
+  // 6. Findings
+  await page.getByTestId("nav-findings").click();
+  await expect(page.getByTestId("screen-heading")).toContainText("Forensic Findings");
+  await expect(page.getByTestId("finding-row-fnd-002")).toContainText("Inference");
+  await expect(page.getByTestId("finding-row-fnd-005")).toContainText("03:00–04:00 UTC");
+  await page.getByTestId("finding-row-fnd-002").click();
+  await expect(page.getByTestId("inspector-panel")).toContainText("Inference");
+  await page.locator("main").evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: "docs/screenshots/milestone-e-findings.png" });
 
-  // Screen 7: Attack Replay
+  // 7. Attack Replay
   await page.getByTestId("nav-replay").click();
   await expect(page.getByTestId("screen-heading")).toContainText("Attack Replay");
-  await expect(page.getByTestId("replay-step-counter")).toContainText("Step 1 / 6");
-
-  // Step forward to Inference Ghost Node step
   await page.getByTestId("replay-next-btn").click();
   await expect(page.getByTestId("replay-step-counter")).toContainText("Step 2 / 6");
-  await expect(page.getByTestId("replay-active-step-card")).toContainText("Inference");
 
+  // 8. Rule Editor
+  await page.getByTestId("nav-rules").click();
+  await expect(page.getByTestId("screen-heading")).toContainText("Rule Editor");
+  await page.getByTestId("validate-rule-btn").click();
+  await expect(page.getByTestId("rule-editor-status")).toContainText("Syntax valid");
   await page.locator("main").evaluate((el) => {
     el.scrollTop = 0;
   });
-  await page.waitForTimeout(200);
-  await page.screenshot({ path: "docs/screenshots/milestone-d-replay.png" });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: "docs/screenshots/milestone-e-rules.png" });
 
-  // Check Step 6 SRUM hourly window + Play/Pause
-  await page.getByTestId("replay-step-btn-6").click();
-  await expect(page.getByTestId("replay-active-step-card")).toContainText("03:00–04:00 UTC");
-  await page.getByTestId("replay-play-pause-btn").click();
-  await expect(page.getByTestId("replay-play-pause-btn")).toContainText("Pause");
-  await page.getByTestId("replay-play-pause-btn").click();
+  // 9. Report
+  await page.getByTestId("nav-report").click();
+  await expect(page.getByTestId("screen-heading")).toContainText("Forensic Report");
+  await page.getByTestId("export-html-btn").click();
+  await expect(page.getByTestId("report-export-notice")).toContainText("Exported");
+  await page.locator("main").evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: "docs/screenshots/milestone-e-report.png" });
 
-  // Navigate all 10 screens cleanly
-  for (const screenId of SCREEN_IDS) {
-    await page.getByTestId(`nav-${screenId}`).click();
-    await expect(page.getByTestId("screen-heading")).toBeVisible();
-  }
+  // 10. Settings & About
+  await page.getByTestId("nav-settings").click();
+  await expect(page.getByTestId("screen-heading")).toContainText("Settings & About");
+  await page.getByTestId("reset-demo-btn").click();
+  await expect(page.getByTestId("reset-demo-notice")).toContainText("restored");
+  await page.locator("main").evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: "docs/screenshots/milestone-e-settings.png" });
 
   expect(consoleErrors).toEqual([]);
 });

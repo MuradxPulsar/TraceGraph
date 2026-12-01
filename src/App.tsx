@@ -2,9 +2,13 @@ import { useEffect } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { CaseManagerView } from "@/features/cases/CaseManagerView";
 import { EvidenceWizardView } from "@/features/evidence/EvidenceWizardView";
+import { FindingsView } from "@/features/findings/FindingsView";
 import { GhostGraphView } from "@/features/graph/GhostGraphView";
+import { LogIntegrityView } from "@/features/log-integrity/LogIntegrityView";
 import { AttackReplayView } from "@/features/replay/AttackReplayView";
-import { MilestoneWorkspace } from "@/features/scaffold/MilestoneWorkspace";
+import { ReportView } from "@/features/report/ReportView";
+import { RuleEditorView } from "@/features/rules/RuleEditorView";
+import { SettingsView } from "@/features/settings/SettingsView";
 import { TimelineView } from "@/features/timeline/TimelineView";
 import { useTraceStore } from "@/store/useTraceStore";
 
@@ -27,10 +31,18 @@ export function App() {
         return <TimelineView />;
       case "graph":
         return <GhostGraphView />;
+      case "log-integrity":
+        return <LogIntegrityView />;
+      case "findings":
+        return <FindingsView />;
       case "replay":
         return <AttackReplayView />;
-      default:
-        return <MilestoneWorkspace />;
+      case "rules":
+        return <RuleEditorView />;
+      case "report":
+        return <ReportView />;
+      case "settings":
+        return <SettingsView />;
     }
   };
 
