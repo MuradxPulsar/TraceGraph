@@ -369,12 +369,25 @@ def create_app(
                 "SELECT MIN(timestamp) AS first_ts FROM usn_records WHERE case_id = ? AND timestamp IS NOT NULL",
                 (case_id,),
             ).fetchone()
+            earliest_mft_row = conn.execute(
+                "SELECT MIN(fn_created) AS earliest_fn FROM mft_entries WHERE case_id = ? AND fn_created IS NOT NULL AND segment != 0",
+                (case_id,),
+            ).fetchone()
+            usn_reset_row = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM findings WHERE case_id = ? AND detector_id = 'rule-003'",
+                (case_id,),
+            ).fetchone()
             first_usn = first_usn_row["first_ts"] if first_usn_row and first_usn_row["first_ts"] else utc_now_iso()
+            expected_earliest = (
+                earliest_mft_row["earliest_fn"]
+                if earliest_mft_row and earliest_mft_row["earliest_fn"]
+                else first_usn
+            )
             return {
                 "caseId": case_id,
-                "usnResetDetected": False,
+                "usnResetDetected": bool(usn_reset_row and usn_reset_row["cnt"] > 0),
                 "usnFirstRecordAt": first_usn,
-                "usnExpectedEarliestAt": first_usn,
+                "usnExpectedEarliestAt": expected_earliest,
                 "channels": [
                     {
                         "channel": c["channel"],

@@ -71,7 +71,7 @@ DEFAULT_RULES = [
         "language": "yaml",
         "is_real_detector": 1,
         "params": {
-            "maxLagHours": 1,
+            "maxLagMinutes": 15,
             "minUsnGapBytes": 65536,
         },
         "code": (
@@ -79,7 +79,7 @@ DEFAULT_RULES = [
             "id: tg-rule-003\n"
             "mitre: T1070\n"
             "logic:\n"
-            "  (usn_first_at - mft_earliest_fn_at) > maxLagHours or usn_delta > minUsnGapBytes"
+            "  (usn_first_at - mft_earliest_fn_at) > maxLagMinutes or usn_delta > minUsnGapBytes"
         ),
     },
     {

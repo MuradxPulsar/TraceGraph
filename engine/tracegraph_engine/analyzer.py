@@ -10,6 +10,7 @@ from tracegraph_engine.db import utc_now_iso
 from tracegraph_engine.detectors.common import load_detector_configs
 from tracegraph_engine.detectors.log_gap import detect_log_gaps
 from tracegraph_engine.detectors.timestomp import detect_timestomps
+from tracegraph_engine.detectors.usn_reset import detect_usn_reset
 from tracegraph_engine.parsers import PRESENCE_EVIDENCE_NOTE, ParsedImageData
 
 
@@ -196,6 +197,18 @@ def correlate_and_store(
                 "details": {"segment": m.segment, "inuse": m.inuse},
             }
         )
+
+    usn_reset_res = detect_usn_reset(
+        case_id=case_id,
+        host_node_id=host_node_id,
+        parsed=parsed,
+        fallback_ts=fallback_ts,
+        config=detector_configs.get("rule-003"),
+    )
+    events.extend(usn_reset_res.events)
+    nodes.extend(usn_reset_res.nodes)
+    edges.extend(usn_reset_res.edges)
+    findings.extend(usn_reset_res.findings)
 
     # USN Delete detection + Prefetch ghost node reconstruction
     deleted_usn_names: dict[str, list[Any]] = defaultdict(list)
