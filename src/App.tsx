@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { Button } from "@/components/ui/button";
 import { CaseManagerView } from "@/features/cases/CaseManagerView";
 import { EvidenceWizardView } from "@/features/evidence/EvidenceWizardView";
 import { FindingsView } from "@/features/findings/FindingsView";
@@ -16,6 +17,8 @@ export function App() {
   const initialize = useTraceStore((s) => s.initialize);
   const activeScreen = useTraceStore((s) => s.activeScreen);
   const error = useTraceStore((s) => s.error);
+  const clearError = useTraceStore((s) => s.clearError);
+  const setDataMode = useTraceStore((s) => s.setDataMode);
 
   useEffect(() => {
     void initialize();
@@ -48,16 +51,24 @@ export function App() {
 
   return (
     <AppShell>
-      {error ? (
+      {error && (
         <div
           role="alert"
-          className="rounded-[10px] border border-[#FF4D5E]/50 bg-[#FF4D5E]/10 p-4 text-sm text-[#FF4D5E]"
+          data-testid="global-error-banner"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#FF4D5E]/50 bg-[#FF4D5E]/10 px-4 py-3 text-xs text-[#FF4D5E]"
         >
-          {error}
+          <span>{error}</span>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="secondary" onClick={() => void setDataMode("demo")}>
+              Switch to Demo Data
+            </Button>
+            <Button size="sm" variant="ghost" onClick={clearError}>
+              Dismiss
+            </Button>
+          </div>
         </div>
-      ) : (
-        renderScreen()
       )}
+      {renderScreen()}
     </AppShell>
   );
 }

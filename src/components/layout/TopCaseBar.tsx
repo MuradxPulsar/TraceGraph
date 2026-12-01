@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { truncateHash } from "@/lib/utils";
+import { useTraceStore } from "@/store/useTraceStore";
 import type { Case } from "@/types/forensics";
 
 interface TopCaseBarProps {
@@ -20,6 +21,7 @@ interface TopCaseBarProps {
 }
 
 export function TopCaseBar({ activeCase, inspectorOpen, onToggleInspector }: TopCaseBarProps) {
+  const dataMode = useTraceStore((s) => s.dataMode);
   const [copied, setCopied] = useState(false);
 
   const handleCopyHash = async () => {
@@ -100,8 +102,15 @@ export function TopCaseBar({ activeCase, inspectorOpen, onToggleInspector }: Top
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="hidden rounded-md border border-[#1E2330] bg-[#0B0D12] px-2 py-1 font-forensic text-[11px] text-[#8A91A3] md:inline-block">
-          LAB MOCK MODE · UTC
+        <span
+          data-testid="topbar-mode-badge"
+          className={`hidden rounded-md border px-2 py-1 font-forensic text-[11px] md:inline-block ${
+            dataMode === "real"
+              ? "border-[#2ECC8F]/40 bg-[#2ECC8F]/10 text-[#2ECC8F]"
+              : "border-[#1E2330] bg-[#0B0D12] text-[#8A91A3]"
+          }`}
+        >
+          {dataMode === "real" ? "REAL ENGINE · UTC" : "LAB MOCK MODE · UTC"}
         </span>
         <Button
           type="button"

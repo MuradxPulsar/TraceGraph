@@ -47,10 +47,42 @@ export function Sidebar({ activeScreen, onSelectScreen }: SidebarProps) {
     >
       <div className="flex flex-col items-center gap-2">
         <div
-          className="mb-2 flex h-10 w-10 items-center justify-center rounded-[10px] border border-[#7C5CFF]/50 bg-[#7C5CFF]/15 shadow-[0_0_16px_rgba(124,92,255,0.28)]"
-          title="TraceGraph"
+          data-testid="app-logo-ms"
+          className="mb-2 flex h-10 w-10 items-center justify-center rounded-[10px] border border-[#7C5CFF]/60 bg-[#12151C] shadow-[0_0_16px_rgba(124,92,255,0.32)]"
+          title="TraceGraph · MS"
         >
-          <GitBranch className="h-5 w-5 text-[#7C5CFF]" />
+          <svg
+            viewBox="0 0 36 36"
+            className="h-7 w-7"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-label="MS Logo"
+          >
+            <rect
+              x="1.5"
+              y="1.5"
+              width="33"
+              height="33"
+              rx="7.5"
+              stroke="#7C5CFF"
+              strokeOpacity="0.45"
+              strokeWidth="1.2"
+            />
+            <path
+              d="M6.5 25V11L11.5 19.5L16.5 11V25"
+              stroke="#E6E8EE"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M28.5 13.2C27.4 11.6 25.6 11 23.8 11C21.3 11 19.8 12.3 19.8 14.2C19.8 16.2 21.5 17 24.1 17.7C26.7 18.4 28.8 19.2 28.8 21.6C28.8 23.7 27.1 25 24.1 25C21.9 25 20.1 24.2 19 22.6"
+              stroke="#7C5CFF"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </div>
 
         <nav className="flex flex-col items-center gap-1.5">

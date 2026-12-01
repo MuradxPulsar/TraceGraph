@@ -1,12 +1,16 @@
+import { EngineUnavailableError, HttpClient, type EngineConnectionConfig } from "@/api/httpClient";
 import { MockClient } from "@/api/mockClient";
 import type {
   AppSettings,
   ArtifactDetection,
   AttackReplayStep,
   Case,
+  CustodyEntry,
+  DataMode,
   Evidence,
   Finding,
   GraphData,
+  IngestProgressEvent,
   LogIntegrityData,
   ReportData,
   Rule,
@@ -46,10 +50,100 @@ export interface TraceGraphClient {
   getSettings(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   resetDemo(): Promise<Case[]>;
+  checkHealth(): Promise<{ status: string; version?: string }>;
+  startIngestJob(caseId: string, imagePath: string, examiner?: string): Promise<{ jobId: string }>;
+  subscribeIngestJob(
+    jobId: string,
+    onProgress: (event: IngestProgressEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<IngestProgressEvent>;
+  cancelIngestJob(jobId: string): Promise<{ cancelled: boolean }>;
+  getCustodyLog(caseId: string): Promise<CustodyEntry[]>;
+}
+
+async function resolveTauriEngineConfig(): Promise<EngineConnectionConfig> {
+  const win = globalThis as unknown as {
+    __TAURI_INTERNALS__?: unknown;
+  };
+  if (win.__TAURI_INTERNALS__) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<EngineConnectionConfig>("get_engine_config");
+  }
+  const baseUrl = import.meta.env.VITE_ENGINE_URL as string | undefined;
+  if (!baseUrl) {
+    throw new EngineUnavailableError(
+      "Real Data Engine requires the Tauri desktop app (or VITE_ENGINE_URL). Switch to Demo data to inspect WIN-LAB01.",
+    );
+  }
+  const token = (import.meta.env.VITE_ENGINE_TOKEN as string | undefined) ?? "";
+  return { baseUrl, token };
+}
+
+async function restartTauriEngine(): Promise<EngineConnectionConfig | null> {
+  const win = globalThis as unknown as {
+    __TAURI_INTERNALS__?: unknown;
+  };
+  if (!win.__TAURI_INTERNALS__) return null;
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<EngineConnectionConfig>("restart_engine");
+}
+
+const mockClientInstance = new MockClient();
+let httpClientInstance = new HttpClient({
+  resolveConfig: resolveTauriEngineConfig,
+  restartEngine: restartTauriEngine,
+});
+let currentMode: DataMode = "demo";
+
+export function getApiMode(): DataMode {
+  return currentMode;
+}
+
+export function setApiMode(mode: DataMode, customConfig?: EngineConnectionConfig): void {
+  currentMode = mode;
+  if (customConfig) {
+    httpClientInstance = new HttpClient({
+      resolveConfig: () => Promise.resolve(customConfig),
+      restartEngine: restartTauriEngine,
+    });
+  } else if (mode === "real") {
+    httpClientInstance = new HttpClient({
+      resolveConfig: resolveTauriEngineConfig,
+      restartEngine: restartTauriEngine,
+    });
+  }
+}
+
+function activeClient(): TraceGraphClient {
+  return currentMode === "real" ? httpClientInstance : mockClientInstance;
 }
 
 /**
- * Active API client singleton. Replace MockClient with a Tauri IPC / HTTP client
- * in future phases with zero UI changes.
+ * Active API client proxy. UI components and stores consume this boundary exclusively
+ * regardless of Demo (MockClient) or Real (HttpClient + Dissect FastAPI sidecar) mode.
  */
-export const apiClient: TraceGraphClient = new MockClient();
+export const apiClient: TraceGraphClient = {
+  listCases: () => activeClient().listCases(),
+  createCase: (input) => activeClient().createCase(input),
+  listEvidence: (caseId) => activeClient().listEvidence(caseId),
+  addEvidence: (caseId, input) => activeClient().addEvidence(caseId, input),
+  getTimeline: (caseId) => activeClient().getTimeline(caseId),
+  getGraph: (caseId) => activeClient().getGraph(caseId),
+  getFindings: (caseId) => activeClient().getFindings(caseId),
+  getLogIntegrity: (caseId) => activeClient().getLogIntegrity(caseId),
+  getAttackReplay: (caseId) => activeClient().getAttackReplay(caseId),
+  getRules: () => activeClient().getRules(),
+  toggleRule: (ruleId, enabled) => activeClient().toggleRule(ruleId, enabled),
+  updateRuleCode: (ruleId, code) => activeClient().updateRuleCode(ruleId, code),
+  getReport: (caseId) => activeClient().getReport(caseId),
+  getSettings: () => activeClient().getSettings(),
+  updateSettings: (patch) => activeClient().updateSettings(patch),
+  resetDemo: () => activeClient().resetDemo(),
+  checkHealth: () => activeClient().checkHealth(),
+  startIngestJob: (caseId, imagePath, examiner) =>
+    activeClient().startIngestJob(caseId, imagePath, examiner),
+  subscribeIngestJob: (jobId, onProgress, signal) =>
+    activeClient().subscribeIngestJob(jobId, onProgress, signal),
+  cancelIngestJob: (jobId) => activeClient().cancelIngestJob(jobId),
+  getCustodyLog: (caseId) => activeClient().getCustodyLog(caseId),
+};

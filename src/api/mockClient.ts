@@ -15,9 +15,11 @@ import type {
   AppSettings,
   AttackReplayStep,
   Case,
+  CustodyEntry,
   Evidence,
   Finding,
   GraphData,
+  IngestProgressEvent,
   LogIntegrityData,
   ReportData,
   Rule,
@@ -225,5 +227,52 @@ export class MockClient implements TraceGraphClient {
   async resetDemo(): Promise<Case[]> {
     this.seedAll();
     return Promise.resolve([...this.cases]);
+  }
+
+  async checkHealth(): Promise<{ status: string; version?: string }> {
+    return Promise.resolve({ status: "mock", version: "0.1.0" });
+  }
+
+  async startIngestJob(
+    caseId: string,
+    imagePath: string,
+    _examiner?: string,
+  ): Promise<{ jobId: string }> {
+    return Promise.resolve({ jobId: `mock-job-${caseId}-${imagePath.length}` });
+  }
+
+  async subscribeIngestJob(
+    jobId: string,
+    onProgress: (event: IngestProgressEvent) => void,
+  ): Promise<IngestProgressEvent> {
+    const done: IngestProgressEvent = {
+      jobId,
+      caseId: this.cases[0]?.id ?? "case-win-lab01",
+      status: "completed",
+      stage: "completed",
+      progress: 100,
+      message: "Mock ingest complete",
+    };
+    onProgress(done);
+    return Promise.resolve(done);
+  }
+
+  async cancelIngestJob(_jobId: string): Promise<{ cancelled: boolean }> {
+    return Promise.resolve({ cancelled: true });
+  }
+
+  async getCustodyLog(caseId: string): Promise<CustodyEntry[]> {
+    return Promise.resolve([
+      {
+        id: 1,
+        caseId,
+        evidenceId: null,
+        who: "A. Mercer (Lab IR)",
+        what: "DEMO_CASE_INITIALIZED",
+        whenUtc: "2026-11-30T04:05:00.000Z",
+        sha256: null,
+        details: { mode: "demo" },
+      },
+    ]);
   }
 }

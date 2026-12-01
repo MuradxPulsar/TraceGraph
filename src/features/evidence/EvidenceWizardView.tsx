@@ -16,7 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PRESENCE_EVIDENCE_NOTE } from "@/lib/honesty";
 import { cn, formatBytes, truncateHash } from "@/lib/utils";
 import { useTraceStore } from "@/store/useTraceStore";
-import type { ArtifactDetection, Evidence } from "@/types/forensics";
+import type { ArtifactDetection, Evidence, IngestProgressEvent } from "@/types/forensics";
 
 interface SamplePreset {
   id: string;
@@ -195,11 +195,16 @@ export function EvidenceWizardView() {
   const cases = useTraceStore((s) => s.cases);
   const activeCaseId = useTraceStore((s) => s.activeCaseId);
   const evidence = useTraceStore((s) => s.evidence);
+  const custodyLog = useTraceStore((s) => s.custodyLog);
+  const dataMode = useTraceStore((s) => s.dataMode);
   const addEvidence = useTraceStore((s) => s.addEvidence);
+  const runRealIngest = useTraceStore((s) => s.runRealIngest);
+  const cancelRealIngest = useTraceStore((s) => s.cancelRealIngest);
 
   const activeCase = cases.find((c) => c.id === activeCaseId) ?? cases[0];
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const timerRef = useRef<number | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const [isDragging, setIsDragging] = useState(false);
   const [scanState, setScanState] = useState<"idle" | "hashing" | "complete">("idle");
@@ -213,13 +218,83 @@ export function EvidenceWizardView() {
   } | null>(null);
   const [attachedNotice, setAttachedNotice] = useState<string | null>(null);
 
+  // Real-engine ingest state
+  const [realImagePath, setRealImagePath] = useState("");
+  const [realJob, setRealJob] = useState<IngestProgressEvent | null>(null);
+  const [realIngesting, setRealIngesting] = useState(false);
+  const [realError, setRealError] = useState<string | null>(null);
+
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) {
         window.clearInterval(timerRef.current);
       }
+      abortRef.current?.abort();
     };
   }, []);
+
+  // Listen for native Tauri drag-drop file paths when running inside Tauri desktop window
+  useEffect(() => {
+    if (dataMode !== "real") return;
+    const win = globalThis as unknown as { __TAURI_INTERNALS__?: unknown };
+    if (!win.__TAURI_INTERNALS__) return;
+    let unlisten: (() => void) | undefined;
+    void import("@tauri-apps/api/webview").then(async ({ getCurrentWebview }) => {
+      try {
+        unlisten = await getCurrentWebview().onDragDropEvent((event) => {
+          if (event.payload.type === "drop" && event.payload.paths.length > 0) {
+            setRealImagePath(event.payload.paths[0] ?? "");
+          }
+        });
+      } catch {
+        // Non-Tauri browser environment
+      }
+    });
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, [dataMode]);
+
+  const handleStartRealIngest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeCase || !realImagePath.trim() || realIngesting) return;
+    setRealError(null);
+    setRealIngesting(true);
+    setRealJob({
+      jobId: "",
+      caseId: activeCase.id,
+      status: "running",
+      stage: "starting",
+      progress: 1,
+      message: "Starting read-only Dissect ingest...",
+    });
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      const finalEvent = await runRealIngest(
+        activeCase.id,
+        realImagePath.trim(),
+        (evt) => setRealJob(evt),
+        controller.signal,
+      );
+      setRealJob(finalEvent);
+      if (finalEvent.status === "failed") {
+        setRealError(finalEvent.error ?? finalEvent.message);
+      }
+    } catch (err) {
+      setRealError(err instanceof Error ? err.message : "Failed to ingest image");
+    } finally {
+      setRealIngesting(false);
+    }
+  };
+
+  const handleCancelRealIngest = async () => {
+    if (realJob?.jobId) {
+      await cancelRealIngest(realJob.jobId).catch(() => {});
+    }
+    abortRef.current?.abort();
+    setRealIngesting(false);
+  };
 
   const startMockIngestion = (candidate: {
     filename: string;
@@ -299,153 +374,248 @@ export function EvidenceWizardView() {
         </div>
       </div>
 
-      {/* Dropzone + Sample Preset Triggers */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UploadCloud className="h-4 w-4 text-[#7C5CFF]" />
-            Acquire / Stage Forensic Image
-          </CardTitle>
-          <CardDescription>
-            Supports simulated <span className="font-forensic">*.E01</span>,{" "}
-            <span className="font-forensic">*.vhdx</span>,{" "}
-            <span className="font-forensic">*.raw</span>, or live-response artifact bundles.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div
-            role="button"
-            tabIndex={0}
-            data-testid="evidence-dropzone"
-            onClick={() => fileInputRef.current?.click()}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                fileInputRef.current?.click();
-              }
-            }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              handleFilesSelected(e.dataTransfer.files);
-            }}
-            className={cn(
-              "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[10px] border-2 border-dashed p-8 text-center transition-all duration-150",
-              isDragging
-                ? "border-[#7C5CFF] bg-[#7C5CFF]/10 shadow-[0_0_18px_rgba(124,92,255,0.22)]"
-                : "border-[#1E2330] bg-[#0B0D12] hover:border-[#7C5CFF]/60 hover:bg-[#171B24]/50",
-            )}
-          >
-            <HardDrive className="h-8 w-8 text-[#7C5CFF]" />
-            <div className="text-sm font-medium text-[#E6E8EE]">
-              Drag and drop forensic image here, or click to browse
-            </div>
-            <div className="text-xs text-[#8A91A3]">
-              Simulated client-side SHA-256 verification · No files leave your workstation
-            </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              data-testid="evidence-file-input"
-              className="hidden"
-              accept=".e01,.ex01,.vhd,.vhdx,.raw,.dd,.img,.zip"
-              onChange={(e) => handleFilesSelected(e.target.files)}
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-[#8A91A3]">Or load a simulated lab collection:</span>
-            <div className="flex flex-wrap gap-2">
-              {SAMPLE_PRESETS.map((preset) => (
-                <Button
-                  key={preset.id}
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  data-testid={`load-preset-${preset.id}`}
-                  onClick={() => startMockIngestion(preset)}
-                >
-                  <FileArchive className="h-3.5 w-3.5 text-[#7C5CFF]" />
-                  {preset.filename}
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          {/* Hashing Progress Bar */}
-          {stagedFile && (
-            <div
-              data-testid="hash-progress-panel"
-              className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-4"
+      {/* Dropzone + Sample Preset Triggers (Demo) or Real Dissect Ingest (Real) */}
+      {dataMode === "real" ? (
+        <Card data-testid="real-ingest-card">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <HardDrive className="h-4 w-4 text-[#2ECC8F]" />
+              Ingest Real Forensic Image (Read-Only · Dissect)
+            </CardTitle>
+            <CardDescription>
+              Provide a local <span className="font-forensic">*.E01</span>,{" "}
+              <span className="font-forensic">*.vhdx</span>, or{" "}
+              <span className="font-forensic">*.raw</span> path (or drop a file onto the window).
+              Evidence is opened strictly read-only and SHA-256 logged.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <form
+              onSubmit={(e) => void handleStartRealIngest(e)}
+              className="flex flex-wrap items-center gap-2"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Hash className="h-4 w-4 text-[#35C7E8]" />
-                  <span className="font-forensic text-xs font-medium text-[#E6E8EE]">
-                    {stagedFile.filename}
-                  </span>
-                  <Badge variant="neutral">{stagedFile.imageType}</Badge>
-                  <span className="font-forensic text-xs text-[#8A91A3]">
-                    {formatBytes(stagedFile.sizeBytes)}
-                  </span>
-                </div>
-                <span
-                  data-testid="hash-progress-pct"
-                  className="font-forensic text-xs text-[#35C7E8]"
+              <input
+                type="text"
+                required
+                data-testid="real-image-path-input"
+                value={realImagePath}
+                onChange={(e) => setRealImagePath(e.target.value)}
+                placeholder="C:\LabImages\win11-lab.vhdx"
+                className="h-9 min-w-[280px] flex-1 rounded-[8px] border border-[#1E2330] bg-[#0B0D12] px-3 font-forensic text-xs text-[#E6E8EE] placeholder:text-[#8A91A3] focus:border-[#7C5CFF] focus:outline-none"
+              />
+              {!realIngesting ? (
+                <Button
+                  type="submit"
+                  size="sm"
+                  data-testid="start-real-ingest-btn"
+                  disabled={!activeCase}
                 >
-                  {scanState === "complete"
-                    ? "SHA-256 Verified (100%)"
-                    : `Hashing… ${hashProgress}%`}
-                </span>
-              </div>
-
-              <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#171B24]">
-                <div
-                  className={cn(
-                    "h-full transition-all duration-150",
-                    scanState === "complete" ? "bg-[#2ECC8F]" : "bg-[#7C5CFF]",
-                  )}
-                  style={{ width: `${hashProgress}%` }}
-                />
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <span
-                  data-testid="computed-sha256"
-                  className="font-forensic text-[11px] text-[#8A91A3]"
-                >
-                  SHA-256: {scanState === "complete" ? stagedFile.sha256 : "Calculating digest…"}
-                </span>
-
+                  Start Read-Only Ingest
+                </Button>
+              ) : (
                 <Button
                   type="button"
                   size="sm"
-                  data-testid="attach-evidence-btn"
-                  disabled={scanState !== "complete"}
-                  onClick={() => void handleAttachToCase()}
+                  variant="tamper"
+                  data-testid="cancel-real-ingest-btn"
+                  onClick={() => void handleCancelRealIngest()}
                 >
-                  Attach Collection to Case
+                  Cancel Ingest
                 </Button>
-              </div>
-
-              {attachedNotice && (
-                <div
-                  data-testid="evidence-attached-notice"
-                  className="mt-2 flex items-center gap-1.5 text-xs text-[#2ECC8F]"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {attachedNotice}
-                </div>
               )}
+            </form>
+
+            {realJob && (
+              <div
+                data-testid="real-ingest-progress"
+                className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-[#E6E8EE]">{realJob.message}</span>
+                  <span className="font-forensic text-[#35C7E8]">
+                    {realJob.status.toUpperCase()} · {realJob.progress}%
+                  </span>
+                </div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#171B24]">
+                  <div
+                    className={cn(
+                      "h-full transition-all duration-150",
+                      realJob.status === "completed"
+                        ? "bg-[#2ECC8F]"
+                        : realJob.status === "failed" || realJob.status === "cancelled"
+                          ? "bg-[#FF4D5E]"
+                          : "bg-[#7C5CFF]",
+                    )}
+                    style={{ width: `${realJob.progress}%` }}
+                  />
+                </div>
+                {realJob.sha256 && (
+                  <div className="mt-2 font-forensic text-[11px] text-[#8A91A3]">
+                    SHA-256: {realJob.sha256}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {realError && (
+              <div
+                role="alert"
+                data-testid="real-ingest-error"
+                className="rounded-[8px] border border-[#FF4D5E]/50 bg-[#FF4D5E]/10 px-3 py-2 text-xs text-[#FF4D5E]"
+              >
+                {realError}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <UploadCloud className="h-4 w-4 text-[#7C5CFF]" />
+              Acquire / Stage Forensic Image
+            </CardTitle>
+            <CardDescription>
+              Supports simulated <span className="font-forensic">*.E01</span>,{" "}
+              <span className="font-forensic">*.vhdx</span>,{" "}
+              <span className="font-forensic">*.raw</span>, or live-response artifact bundles.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <div
+              role="button"
+              tabIndex={0}
+              data-testid="evidence-dropzone"
+              onClick={() => fileInputRef.current?.click()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                handleFilesSelected(e.dataTransfer.files);
+              }}
+              className={cn(
+                "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[10px] border-2 border-dashed p-8 text-center transition-all duration-150",
+                isDragging
+                  ? "border-[#7C5CFF] bg-[#7C5CFF]/10 shadow-[0_0_18px_rgba(124,92,255,0.22)]"
+                  : "border-[#1E2330] bg-[#0B0D12] hover:border-[#7C5CFF]/60 hover:bg-[#171B24]/50",
+              )}
+            >
+              <HardDrive className="h-8 w-8 text-[#7C5CFF]" />
+              <div className="text-sm font-medium text-[#E6E8EE]">
+                Drag and drop forensic image here, or click to browse
+              </div>
+              <div className="text-xs text-[#8A91A3]">
+                Simulated client-side SHA-256 verification · No files leave your workstation
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                data-testid="evidence-file-input"
+                className="hidden"
+                accept=".e01,.ex01,.vhd,.vhdx,.raw,.dd,.img,.zip"
+                onChange={(e) => handleFilesSelected(e.target.files)}
+              />
             </div>
-          )}
-        </CardContent>
-      </Card>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-[#8A91A3]">Or load a simulated lab collection:</span>
+              <div className="flex flex-wrap gap-2">
+                {SAMPLE_PRESETS.map((preset) => (
+                  <Button
+                    key={preset.id}
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    data-testid={`load-preset-${preset.id}`}
+                    onClick={() => startMockIngestion(preset)}
+                  >
+                    <FileArchive className="h-3.5 w-3.5 text-[#7C5CFF]" />
+                    {preset.filename}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {/* Hashing Progress Bar */}
+            {stagedFile && (
+              <div
+                data-testid="hash-progress-panel"
+                className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Hash className="h-4 w-4 text-[#35C7E8]" />
+                    <span className="font-forensic text-xs font-medium text-[#E6E8EE]">
+                      {stagedFile.filename}
+                    </span>
+                    <Badge variant="neutral">{stagedFile.imageType}</Badge>
+                    <span className="font-forensic text-xs text-[#8A91A3]">
+                      {formatBytes(stagedFile.sizeBytes)}
+                    </span>
+                  </div>
+                  <span
+                    data-testid="hash-progress-pct"
+                    className="font-forensic text-xs text-[#35C7E8]"
+                  >
+                    {scanState === "complete"
+                      ? "SHA-256 Verified (100%)"
+                      : `Hashing… ${hashProgress}%`}
+                  </span>
+                </div>
+
+                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#171B24]">
+                  <div
+                    className={cn(
+                      "h-full transition-all duration-150",
+                      scanState === "complete" ? "bg-[#2ECC8F]" : "bg-[#7C5CFF]",
+                    )}
+                    style={{ width: `${hashProgress}%` }}
+                  />
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    data-testid="computed-sha256"
+                    className="font-forensic text-[11px] text-[#8A91A3]"
+                  >
+                    SHA-256: {scanState === "complete" ? stagedFile.sha256 : "Calculating digest…"}
+                  </span>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    data-testid="attach-evidence-btn"
+                    disabled={scanState !== "complete"}
+                    onClick={() => void handleAttachToCase()}
+                  >
+                    Attach Collection to Case
+                  </Button>
+                </div>
+
+                {attachedNotice && (
+                  <div
+                    data-testid="evidence-attached-notice"
+                    className="mt-2 flex items-center gap-1.5 text-xs text-[#2ECC8F]"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {attachedNotice}
+                  </div>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* 8-Artifact Detection Matrix */}
       <Card>
@@ -567,6 +737,39 @@ export function EvidenceWizardView() {
           )}
         </CardContent>
       </Card>
+
+      {/* Chain of Custody Log */}
+      {custodyLog.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Chain-of-Custody Log ({custodyLog.length})</CardTitle>
+            <CardDescription>Immutable read-only ingest and hashing audit trail.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="divide-y divide-[#1E2330] rounded-[10px] border border-[#1E2330] bg-[#0B0D12]">
+              {custodyLog.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs"
+                >
+                  <div className="flex items-center gap-2">
+                    <Badge variant="neutral" className="font-forensic">
+                      {entry.what}
+                    </Badge>
+                    <span className="text-[#8A91A3]">{entry.who}</span>
+                    {entry.sha256 && (
+                      <span className="font-forensic text-[11px] text-[#35C7E8]">
+                        {truncateHash(entry.sha256, 10, 6)}
+                      </span>
+                    )}
+                  </div>
+                  <UtcTimestamp iso={entry.whenUtc} className="text-[11px] text-[#8A91A3]" />
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

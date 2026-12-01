@@ -11,13 +11,19 @@ src-tauri/gen/schemas/
 **/*.rs.bk
 Cargo.lock
 
-# Python
+# Python & Forensic Sidecar Build Artifacts
 __pycache__/
 *.py[cod]
 *$py.class
 .venv/
 venv/
 .pytest_cache/
+*.egg-info/
+engine/.venv/
+engine/dist_sidecar/
+engine/build_sidecar/
+engine/build_sidecar_spec/
+src-tauri/binaries/*.exe
 
 # Forensic Evidence & Disk/Memory Images (never commit evidence)
 *.E01

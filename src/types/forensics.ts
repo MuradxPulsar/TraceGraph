@@ -232,6 +232,32 @@ export interface AppSettings {
   autoOpenInspectorOnSelect: boolean;
 }
 
+export type DataMode = "demo" | "real";
+
+export interface IngestProgressEvent {
+  jobId: string;
+  caseId: string;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  stage: string;
+  progress: number;
+  message: string;
+  evidenceId?: string | null;
+  sha256?: string | null;
+  counts?: Record<string, number>;
+  error?: string | null;
+}
+
+export interface CustodyEntry {
+  id: number;
+  caseId: string | null;
+  evidenceId: string | null;
+  who: string;
+  what: string;
+  whenUtc: string;
+  sha256: string | null;
+  details: Record<string, unknown>;
+}
+
 export type InspectorTarget =
   | { type: "node"; item: GraphNode }
   | { type: "event"; item: TimelineEvent }

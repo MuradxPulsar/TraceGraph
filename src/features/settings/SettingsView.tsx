@@ -1,15 +1,19 @@
-import { CheckCircle2, Info, RotateCcw, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Cpu, Info, RotateCcw, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import { useTraceStore } from "@/store/useTraceStore";
 
 export function SettingsView() {
   const settings = useTraceStore((s) => s.settings);
   const updateSettings = useTraceStore((s) => s.updateSettings);
   const resetDemo = useTraceStore((s) => s.resetDemo);
+  const dataMode = useTraceStore((s) => s.dataMode);
+  const engineStatus = useTraceStore((s) => s.engineStatus);
+  const setDataMode = useTraceStore((s) => s.setDataMode);
 
   const [resetMessage, setResetMessage] = useState<string | null>(null);
 
@@ -38,6 +42,76 @@ export function SettingsView() {
           Case.
         </p>
       </div>
+
+      {/* Data Source Toggle (Demo data / Real data) */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Cpu className="h-4 w-4 text-[#7C5CFF]" />
+                Forensic Data Source
+              </CardTitle>
+              <CardDescription>
+                Switch between deterministic Demo data (WIN-LAB01) and the local Dissect + FastAPI
+                Real data engine.
+              </CardDescription>
+            </div>
+            <Badge
+              data-testid="engine-status-badge"
+              variant={
+                engineStatus === "connected"
+                  ? "verified"
+                  : engineStatus === "error"
+                    ? "tamper"
+                    : "neutral"
+              }
+            >
+              {engineStatus === "connected"
+                ? "Real Engine Connected"
+                : engineStatus === "error"
+                  ? "Engine Unreachable"
+                  : "Demo Mock Active"}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-[#8A91A3]">
+            Active client:{" "}
+            <span className="font-forensic text-[#E6E8EE]">
+              {dataMode === "real" ? "HttpClient (127.0.0.1)" : "MockClient (Seeded PRNG)"}
+            </span>
+          </div>
+          <div className="inline-flex rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-1">
+            <button
+              type="button"
+              data-testid="data-mode-demo-btn"
+              onClick={() => void setDataMode("demo")}
+              className={cn(
+                "rounded-[8px] px-3 py-1.5 text-xs font-medium transition-colors duration-150",
+                dataMode === "demo"
+                  ? "bg-[#7C5CFF] text-white"
+                  : "text-[#8A91A3] hover:text-[#E6E8EE]",
+              )}
+            >
+              Demo data
+            </button>
+            <button
+              type="button"
+              data-testid="data-mode-real-btn"
+              onClick={() => void setDataMode("real")}
+              className={cn(
+                "rounded-[8px] px-3 py-1.5 text-xs font-medium transition-colors duration-150",
+                dataMode === "real"
+                  ? "bg-[#2ECC8F]/20 text-[#2ECC8F]"
+                  : "text-[#8A91A3] hover:text-[#E6E8EE]",
+              )}
+            >
+              Real data
+            </button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Workstation Preferences */}
       {settings && (

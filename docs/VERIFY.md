@@ -74,3 +74,22 @@ Every milestone records command outputs, Playwright browser verification, manual
 | Playwright 10-screen E2E verification (`1280x720`, zero console errors) | PASS | `npm run test:e2e`: `1 passed` (`5.6s`, `tests/e2e/smoke.spec.ts`); visited and exercised all 10 screens (`cases`, `evidence`, `timeline`, `graph`, `log-integrity`, `findings`, `replay`, `rules`, `report`, `settings`); 0 console/page errors. |
 | Manual native-window verification (`npm run tauri dev`) | MANUAL, pending user | Native window launch to be run manually by user in normal desktop session. |
 | Screenshots saved (`docs/screenshots/milestone-e-*.png`) | PASS | `milestone-e-log-integrity.png`, `milestone-e-findings.png`, `milestone-e-rules.png`, `milestone-e-report.png`, `milestone-e-settings.png` captured and visually inspected. |
+
+---
+
+## Phase 2 (P2-0 .. P2-3) — MS Logo, FastAPI + Dissect Engine, SQLite, HttpClient & Packaged Sidecar
+
+| Acceptance Item | Result | Evidence |
+|---|---|---|
+| Custom `MS` monogram logo & favicon | PASS | Replaced `GitBranch` SVG in `src/components/layout/Sidebar.tsx` (`data-testid="app-logo-ms"`) and `index.html`; visually verified in `docs/screenshots/phase2-ms-logo-settings.png`. |
+| Dissect installation & plugin inspection (`target-query -l`) | PASS | Installed `dissect-target 3.25.1` in `engine/.venv`; verified `mft.records(compact=True)`, `usnjrnl()`, `prefetch(compact=True)`, `evtx()`, `amcache`, `shimcache`, `sru.network_data()`, `bam`. |
+| Python engine unit & API tests (`pytest`) | PASS | `.\engine\.venv\Scripts\python.exe -m pytest engine\tests -v`: `8 passed` (`test_db_and_custody.py`, `test_parsers.py`, `test_api.py` covering synthetic fixtures, SQLite migrations, read-only SHA-256 + chain-of-custody, bearer auth, SSE stream & cancel, corrupt/missing errors). |
+| Frontend Typecheck & Lint | PASS | `npm run typecheck` (`tsc --noEmit`) & `npm run lint` (`eslint .` with `no-restricted-imports`) exited with code `0`. |
+| Frontend Unit Tests (`npm test`) | PASS | `vitest run`: `8` test files, `22` tests passed (including `tests/unit/httpClient.test.tsx`). |
+| Frontend Production Build (`npm run build`) | PASS | `tsc --noEmit && vite build` exited with code `0`. |
+| Playwright 10-screen + MS Logo + Demo/Real Toggle E2E (`1280x720`) | PASS | `npm run test:e2e`: `1 passed`; verified `app-logo-ms`, Settings `Demo data / Real data` toggle, graceful `global-error-banner` + `Switch to Demo Data` recovery; 0 console/page errors. |
+| PyInstaller sidecar packaging & standalone verification | PASS | Built `src-tauri\binaries\tracegraph-engine-x86_64-pc-windows-msvc.exe` via `engine\build_sidecar.py`; verified `--self-check` exit `0`, `/api/health` ready in `8.67s`, unauthenticated `/api/cases` returns `401`, authenticated case POST/GET works, and `0` leftover `tracegraph-engine*` processes after tree kill. |
+| Tauri Release Build with bundled `externalBin` (`tauri build --no-bundle`) | PASS | Compiled `src-tauri\target\release\tracegraph.exe` (`10,734,080` bytes) and bundled `src-tauri\target\release\tracegraph-engine.exe` (`24,270,622` bytes) with `CREATE_NO_WINDOW` and Windows Job Object teardown. |
+| Manual native-window verification (`npm run tauri dev` / packaged `tracegraph.exe`) | MANUAL, pending user | Native WebView2 window cannot spawn in isolated agent `WinSta0\exebox` session; verify in normal desktop session alongside Task Manager check for 0 orphan `python.exe`/`tracegraph-engine.exe` after close. |
+| Screenshots saved (`docs/screenshots/phase2-*.png`) | PASS | `docs/screenshots/phase2-ms-logo-settings.png` captured and visually inspected. |
+| **P2-4** Real Lab VM Image Integration Test & Dissect CLI comparison | BLOCKED (awaiting user lab image path) | Waiting for user to supply path to small lab VM image (`.vhd`/`.vhdx`/`.E01`/`.raw`) before executing full real-image ingest + Dissect CLI comparison. |

@@ -16,7 +16,8 @@ test("Full 10-screen TraceGraph smoke test at 1280x720 with interactive verifica
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
 
-  // 1. Case Manager
+  // 1. Case Manager & MS Logo
+  await expect(page.getByTestId("app-logo-ms")).toBeVisible();
   await expect(page.getByTestId("screen-heading")).toContainText("Case Manager");
   await expect(page.getByTestId("topbar-case-name")).toContainText(
     "LAB-01 Credential Dump & Log Wipe",
@@ -102,16 +103,22 @@ test("Full 10-screen TraceGraph smoke test at 1280x720 with interactive verifica
   await page.waitForTimeout(150);
   await page.screenshot({ path: "docs/screenshots/milestone-e-report.png" });
 
-  // 10. Settings & About
+  // 10. Settings & About + Demo/Real toggle
   await page.getByTestId("nav-settings").click();
   await expect(page.getByTestId("screen-heading")).toContainText("Settings & About");
+  await expect(page.getByTestId("engine-status-badge")).toContainText("Demo Mock Active");
   await page.getByTestId("reset-demo-btn").click();
   await expect(page.getByTestId("reset-demo-notice")).toContainText("restored");
+  await page.getByTestId("data-mode-real-btn").click();
+  await expect(page.getByTestId("global-error-banner")).toBeVisible();
+  await expect(page.getByTestId("engine-status-badge")).toContainText("Engine Unreachable");
   await page.locator("main").evaluate((el) => {
     el.scrollTop = 0;
   });
   await page.waitForTimeout(150);
-  await page.screenshot({ path: "docs/screenshots/milestone-e-settings.png" });
+  await page.screenshot({ path: "docs/screenshots/phase2-ms-logo-settings.png" });
+  await page.getByRole("button", { name: "Switch to Demo Data" }).click();
+  await expect(page.getByTestId("engine-status-badge")).toContainText("Demo Mock Active");
 
   expect(consoleErrors).toEqual([]);
 });
