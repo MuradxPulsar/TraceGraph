@@ -1,39 +1,54 @@
-# TraceGraph by CaspCore — Anti-Forensic Timeline Correlation & Ghost Node Reconstruction Workstation
+# TraceGraph by CaspCore
 
 <p align="left">
-  <strong>Division:</strong> CaspCore Cybersecurity Division &nbsp;·&nbsp;
+  <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 64 64' fill='none'%3E%3Cpath d='M32 6L6 32L32 58L44 46L38 40L32 46L18 32L32 18L38 24L44 18L32 6Z' fill='%23FFFFFF'/%3E%3Cpath d='M40 14L22 32L40 50L54 36L48 30L40 38L34 32L40 26L48 34L54 28L40 14Z' fill='%236B7280' fill-opacity='0.9'/%3E%3Crect x='27.5' y='27.5' width='9' height='9' transform='rotate(45 32 32)' fill='%232388F5'/%3E%3C/svg%3E" align="absmiddle" alt="CaspCore" />
+  &nbsp;<strong>Official Product of CaspCore — Cybersecurity Division</strong> &nbsp;·&nbsp;
   <strong>Author:</strong> Murad Seferov (<a href="https://github.com/MuradxPulsar">@MuradxPulsar</a>) &nbsp;·&nbsp;
   <strong>License:</strong> Apache-2.0 + <a href="NOTICE">NOTICE</a> &nbsp;·&nbsp;
-  <strong>Version:</strong> 0.1.0 &nbsp;·&nbsp;
   <strong>Academic Deck:</strong> <a href="docs/TraceGraph_Presentation.pptx">25-Slide Presentation (PPTX)</a>
 </p>
+
+> **TraceGraph by CaspCore** is the flagship Digital Forensics & Incident Response (DFIR) desktop workstation engineered by the **CaspCore Cybersecurity Division** (*Sovereign Security & Core Engineering*).
 
 ---
 
 ## Abstract
 
-Modern intrusion campaigns increasingly deploy **anti-forensic techniques**—including Windows Event Log clearing (`wevtutil cl`, Event IDs `1102`/`104`), Event Log service termination, NTFS timestamp manipulation (*timestomping*), USN Change Journal deletion (`fsutil usn deletejournal`), and self-deleting binaries—to obscure attacker dwell time and break causal incident timelines. Conventional single-source log analyzers frequently fail when primary telemetry is absent, whereas uncalibrated heuristic tools risk conflating inferred hypotheses with direct forensic facts.
+Modern intrusion campaigns routinely deploy **anti-forensic techniques**—including Windows Event Log clearing (`wevtutil cl`, Event IDs `1102`/`104`), Event Log service termination, NTFS timestamp manipulation (*timestomping*), USN Change Journal deletion (`fsutil usn deletejournal`), and self-deleting binaries—to obscure attacker dwell time and break causal incident timelines. Conventional single-source log analyzers go blind when primary telemetry is absent, whereas uncalibrated heuristic tools risk conflating inferred hypotheses with direct forensic facts.
 
-**TraceGraph** is an offline-first, read-only digital forensics and incident response (DFIR) desktop workstation engineered to address this gap. Built atop the **Dissect** forensic framework (`dissect.target`), **SQLite**, **FastAPI**, and **Tauri/React**, TraceGraph extracts and cross-correlates independent Windows filesystem and execution artifacts (`$MFT`, `$UsnJrnl:$J`, `Prefetch`, and `EVTX`) to detect deliberate tampering and reconstruct missing execution chains as explicitly labeled **Ghost Nodes (`Inference`)** on a UTC-normalized timeline and causal evidence graph.
+**TraceGraph by CaspCore** is an offline-first, read-only forensic workstation built atop the **Dissect** framework (`dissect.target`), **SQLite**, **FastAPI**, and **Tauri/React**. It automatically discovers local host volumes (**Your System**, read-only) and parses offline Windows forensic disk images (`E01`, `VHDX`, `VHD`, `RAW`) to cross-correlate independent filesystem and execution artifacts (`$MFT`, `$UsnJrnl:$J`, `Prefetch`, and `EVTX`), surfacing deliberate tampering and reconstructing missing execution chains as explicitly labeled **Ghost Nodes (`Inference`)** on a UTC-normalized timeline and interactive causality graph.
 
-![TraceGraph Findings and Provenance Inspector](docs/screenshots/p3-6-findings-inspector.png)
+![TraceGraph by CaspCore — Forensic Findings & Provenance Inspector](docs/screenshots/milestone-e-findings.png)
 
 ---
 
-## 1. Research Motivation & Design Principles
+## 1. Visual Showcase (TraceGraph by CaspCore)
 
-### 1.1 The Asymmetric Artifact Persistence Hypothesis
-While adversaries can delete or alter a primary log stream, Windows subsystems retain independent secondary side effects across kernel-managed metadata (`$MFT $FILE_NAME`), change journals (`$UsnJrnl:$J`), and execution caches (`Prefetch`). TraceGraph leverages both **cross-artifact corroboration** and **structural absence** (e.g., `EventRecordID` discontinuities or missing process creation logs alongside surviving Prefetch artifacts) as first-class analytical signals.
+<p align="center">
+  <img src="docs/screenshots/caspcore-your-system-disk.png" alt="Your System Local Disk Discovery & Read-Only Triage" width="49%" />
+  <img src="docs/screenshots/caspcore-real-graph.png" alt="Causality Graph with Ghost Nodes and Provenance Inspector" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/milestone-e-log-integrity.png" alt="EVTX Sequence Heatmap and USN Journal Continuity" width="49%" />
+  <img src="docs/screenshots/caspcore-newcase-dialog.png" alt="Create Forensic Case Workspace" width="49%" />
+</p>
 
-### 1.2 Enforced Epistemic Forensic Honesty Rules
-To preserve evidentiary rigor and prevent overstatement in incident reports, TraceGraph enforces four architectural invariants verified by automated unit tests:
+---
 
-1. **Strict Fact vs. Inference Separation:** Every reconstructed entity (`kind === "inference"`—Ghost Nodes, reconstructed timeline markers, or inferred findings) must render an explicit **`Inference`** badge.
-2. **Presence vs. Execution Distinction:** `ShimCache` and `Amcache` artifacts are strictly restricted to **`"presence evidence, not proof of execution"`** and never trigger standalone execution findings.
+## 2. Research Motivation & Epistemic Design Principles
+
+### 2.1 The Asymmetric Artifact Persistence Hypothesis
+While adversaries can wipe or alter a primary log stream, Windows subsystems retain independent secondary side effects across kernel-managed metadata (`$MFT $FILE_NAME`), change journals (`$UsnJrnl:$J`), and execution caches (`Prefetch`). TraceGraph leverages both **cross-artifact corroboration** and **structural absence** (e.g., `EventRecordID` discontinuities or missing process-creation logs alongside surviving Prefetch artifacts) as first-class analytical signals.
+
+### 2.2 Enforced Epistemic Forensic Honesty Rules
+To preserve evidentiary rigor and prevent overstatement in incident reports, TraceGraph enforces four architectural invariants verified by automated tests:
+
+1. **Strict Fact vs. Inference Separation:** Every reconstructed entity (`kind === "inference"`—Ghost Nodes, reconstructed timeline markers, or inferred findings) renders an explicit dashed-amber **`Inference`** badge.
+2. **Presence vs. Execution Distinction:** `ShimCache` and `Amcache` artifacts are strictly labeled **`"presence evidence, not proof of execution"`** and never trigger standalone execution findings.
 3. **Temporal Granularity Preservation:** `SRUM` telemetry is always represented as an **hourly UTC interval** (e.g., `03:00–04:00 UTC`), never fabricated to exact-second precision.
-4. **Mandatory Provenance Disclosure:** Selecting any timeline event, graph vertex, log gap, or finding populates the right-hand **Inspector** with its `sources[]`, standardized `confidence`, plain-language rationale (`why`), and `knownFalsePositives`.
+4. **Zero Live-OS False Alarms:** When scanning a live mounted system disk (**Your System**), OS-locked metadata streams (`$UsnJrnl:$J`, protected `winevt\Logs`) are cleanly distinguished from attacker deletion—producing **zero false tampering alerts** on healthy hosts while full offline images (`VHD`/`VHDX`/`E01`/`RAW`) run all four deep detectors.
 
-### 1.3 Standardized Confidence Model
+### 2.3 Standardized Confidence Model
 All four detectors evaluate findings using a unified corroboration policy (`engine/tracegraph_engine/detectors/common.py`):
 
 | Confidence Tier | Evidentiary Criterion | Representative Example |
@@ -44,7 +59,7 @@ All four detectors evaluate findings using a unified corroboration policy (`engi
 
 ---
 
-## 2. Artifact Correlation Matrix
+## 3. Artifact Correlation Matrix
 
 | Artifact Source | Windows Structure | Time Precision | Anti-Forensic Vulnerability | Role in TraceGraph |
 |---|---|---|---|---|
@@ -57,24 +72,20 @@ All four detectors evaluate findings using a unified corroboration policy (`engi
 
 ---
 
-## 3. System Architecture
+## 4. System Architecture
 
-TraceGraph enforces strict offline execution (zero external network calls at runtime; local `Inter` and `JetBrains Mono` fonts) and isolates UI presentation from forensic parsing behind a single typed boundary ([`src/api/client.ts`](src/api/client.ts)):
+TraceGraph by CaspCore operates 100% offline (zero external network calls at runtime; locally bundled `Inter` and `JetBrains Mono` typography) with strict process and API isolation:
 
 ```text
 ┌───────────────────────────────────────────────────────────────────────────┐
-│  Tauri v2 Desktop Shell (React 18 + TypeScript + D3 + Cytoscape)          │
-│  10-Screen Workstation · UTC-Only · 100k+ Pixel-Binned Canvas Timeline    │
+│  Tauri v2 Desktop Workstation (React 18 + TypeScript + D3 + Cytoscape)    │
+│  CaspCore Obsidian UI · UTC-Only · 100k+ Pixel-Binned Canvas Timeline     │
 └─────────────────────────────────┬─────────────────────────────────────────┘
-                                  │ TraceGraphClient interface
-               ┌──────────────────┴──────────────────┐
-               ▼                                     ▼
-   Demo Mode: MockClient               Real Mode: HttpClient
-   (Deterministic seeded PRNG)         (127.0.0.1:<ephemeral_port> + session token)
-                                                     │
-                                                     ▼
+                                  │ TraceGraphClient (127.0.0.1 + session token)
+                                  ▼
 ┌───────────────────────────────────────────────────────────────────────────┐
 │  FastAPI Localhost Sidecar (PyInstaller externalBin · Windows Job Object) │
+│  • Dynamic Host Volume Discovery (/api/system/disks -> "Your System")     │
 │  • Read-only intake + SHA-256 Chain of Custody + SSE job streaming/cancel │
 │  • Dissect Framework (dissect.target) → SQLite v3 normalized schema       │
 │  • 4 Anti-Forensic Detectors + Causal Graph Builder (edge.why)            │
@@ -84,59 +95,45 @@ TraceGraph enforces strict offline execution (zero external network calls at run
 
 ---
 
-## 4. Detection Algorithms & Causal Reconstruction
+## 5. Detection Algorithms & Causal Reconstruction
 
 1. **Detector 1 — EVTX Log Gaps, Audit Clears & Service Tampering (`MITRE T1070.001`, `T1562.002`):**
-   Detects per-channel `EventRecordID` discontinuities ($\Delta \text{ID} > \text{threshold}$), `EventID 1102` (Security) and `104` (System) clear records, simultaneous multi-channel gaps within an overlapping time window ($\le 300\text{s}$), and complete EVTX absence alongside active host execution (`Inference`).
+   Detects per-channel `EventRecordID` discontinuities ($\Delta \text{ID} > \text{threshold}$), `EventID 1102` (Security) and `104` (System) clear records, simultaneous multi-channel gaps within an overlapping window ($\le 300\text{s}$), and complete EVTX absence alongside active host execution (`Inference`).
 2. **Detector 2 — NTFS Timestomping (`MITRE T1070.006`):**
-   Compares `$STANDARD_INFORMATION` against kernel-managed `$FILE_NAME` timestamps, tracks zeroed sub-second precision prior to ISO-8601 normalization, cross-checks `$UsnJrnl` `BASIC_INFO_CHANGE` records, and suppresses or downgrades legitimate cross-volume copies, archive extractions, and installer paths.
+   Compares `$STANDARD_INFORMATION` against kernel-managed `$FILE_NAME` timestamps, tracks zeroed sub-second precision prior to UTC normalization, cross-checks `$UsnJrnl` `BASIC_INFO_CHANGE` records, and dampens benign cross-volume copies, archive extractions, and installer paths.
 3. **Detector 3 — NTFS `$UsnJrnl` Reset & Truncation (`MITRE T1070`):**
    Distinguishes deliberate journal deletion/recreation (earliest surviving record starting near `USN 0` significantly after earliest non-meta `$MFT $FN` volume history) and internal USN byte sequence gaps from benign circular rollover (`first_usn >> 0`).
 4. **Detector 4 — Logless Execution & Self-Deleted Binaries (`MITRE T1070.004`, `T1204`):**
    Correlates `Prefetch` execution records lacking matching process-creation telemetry (`EVTX 4688` / `Sysmon 1`) with `$MFT` absence and `$UsnJrnl FILE_DELETE` records to reconstruct deleted tool execution as an `Inference` Ghost Node.
 5. **Causal Graph (`edge.why`), Attack Replay & SQLite Rule Tuning:**
-   Links every Ghost Node to corroborating evidence vertices with explicit edge justifications (`edge.why`), animates chronological subgraphs in **Attack Replay**, and persists detector enablement and numeric thresholds in SQLite with instant re-analysis (`POST /api/cases/{id}/reanalyze`) without re-parsing disk images.
+   Links every Ghost Node to corroborating evidence vertices with explicit edge justifications (`edge.why`), animates connected paths on selection and chronological subgraphs in **Attack Replay**, and persists detector thresholds in SQLite with instant re-analysis (`POST /api/cases/{id}/reanalyze`).
 6. **Deterministic Forensic Reporting (No LLM):**
-   Generates evidence-ID-cited narratives, chronological finding timelines, explicit analytical limitations, cryptographic hash tables, and chain-of-custody logs exported to standalone HTML and multi-page PDF via pure-Python `fpdf2` (zero external PDF runtime dependencies on Windows).
-
-<p align="center">
-  <img src="docs/screenshots/p3-5-graph.png" alt="Causal Ghost Graph with Edge Rationale" width="49%" />
-  <img src="docs/screenshots/p3-6-report.png" alt="Deterministic Forensic Report and PDF Export" width="49%" />
-</p>
+   Generates evidence-ID-cited narratives, chronological finding timelines, explicit analytical limitations (`SSD TRIM`, early EventLog termination, unparsed sources), cryptographic hash tables, and chain-of-custody logs exported to standalone HTML and multi-page PDF via pure-Python `fpdf2`.
 
 ---
 
-## 5. Experimental Evaluation & Verification Summary
+## 6. Experimental Evaluation & Verification Summary
 
-All milestones across Phase 1 (GUI), Phase 2 (Dissect Sidecar), and Phase 3 (Detectors, Graph/Replay/Rules, Report & E2E) were verified against both synthetic positive/negative fixtures and a controlled 48.10 MB NTFS laboratory disk image (`TRACELAB-VM01`). Full evidence tables are maintained in [`docs/VERIFY.md`](docs/VERIFY.md).
+Full acceptance tables, command outputs, and screenshots across all development phases are maintained in [`docs/VERIFY.md`](docs/VERIFY.md).
 
 | Verification Dimension | Method & Scope | Observed Result |
 |---|---|---|
-| **Detector Synthetic Suites** | $\ge 3$ positive & $\ge 3$ negative cases per detector (4 detectors) | All positive cases detected; 0 false positives on contiguous logs, benign copies, circular USN rollover, and presence-only Amcache |
+| **Detector Synthetic Suites** | $\ge 3$ positive & $\ge 3$ negative cases per detector (4 detectors) | All positive cases detected; 0 false positives on benign copies, circular USN rollover, contiguous logs, and live-OS locked streams |
 | **Python Engine Suite (`pytest`)** | Parsers, SQLite v3, FastAPI/SSE, PDF (`pypdf`), Lab VHD regression | **36 / 36 passed** (`0` failed, `0` skipped) |
 | **Frontend & Honesty Suite** | `tsc --noEmit`, `eslint .`, Vitest across 9 test files | **0** type/lint errors; **23 / 23 tests passed** |
-| **High-Density Timeline Scaling** | 105,000 synthetic timeline events (`tests/unit/timeline100kPerf.test.tsx`) | **`496.1 – 636.7 ms`** initial render via pixel-binned `<canvas>` ($O(W)$ draw complexity) |
+| **High-Density Timeline Scaling** | 105,000 synthetic timeline events (`tests/unit/timeline100kPerf.test.tsx`) | **`337 – 702 ms`** initial render via pixel-binned `<canvas>` ($O(W)$ draw complexity) |
 | **Read-Only Evidence Integrity** | Pre-ingest vs. post-ingest SHA-256 on 48.10 MB NTFS lab VHD | **Identical SHA-256** (`B808BBE4521FB8A6FF03BD060D87F9FDA4D7823FBC75CD7FFA6C254BE4999C23`) |
 | **Dissect Count Parity** | Independent Dissect CLI queries vs. TraceGraph SQLite tables | Exact parity: `$MFT` (69 merged entries), `$UsnJrnl` (164), `Prefetch` (3), `EVTX` (2,342) |
 | **Packaged Sidecar E2E & PDF** | PyInstaller `.exe` + Playwright (`1280×720`) + `pypdf.PdfReader` | **0** console errors; **3-page** verified PDF (`8,534 bytes`); **0** orphan `python*`/`tracegraph-engine*` processes |
 
 ---
 
-## 6. Analytical Limitations & Scope
-
-In accordance with forensic reporting standards, TraceGraph explicitly discloses its operational boundaries in every generated report:
-- **SSD TRIM & Garbage Collection:** Physical blocks zeroed by flash media controllers cannot be recovered; analysis relies exclusively on surviving filesystem and OS metadata.
-- **Early EventLog Service Termination:** If logging is disabled before events flush to disk, absence is reported strictly as an `Inference` corroborated by secondary artifacts rather than direct log proof.
-- **Current Parser Scope:** `$MFT`, `$UsnJrnl:$J`, `Prefetch`, and `EVTX` are parsed directly via Dissect. Full `SRUDB.dat` (ESE) extraction, deep Registry hive correlation, and volatile memory (RAM) integration are scoped for future releases.
-
----
-
-## 7. Reproduction & Local Installation
+## 7. Quick Start & Local Installation
 
 Requires **Node.js 20+**, **Python 3.11+** (recommended via [`uv`](https://docs.astral.sh/uv/)), and **Rust** (optional, only for native Tauri `.exe` builds).
 
 ### Option A — One-Command Local Launch (Windows PowerShell)
-Automatically provisions the isolated Python Dissect engine + frontend and opens **TraceGraph by CaspCore** directly in real forensic mode (`http://127.0.0.1:1420`):
+Automatically provisions the isolated Python Dissect engine + frontend and launches **TraceGraph by CaspCore** directly in real forensic mode (`http://127.0.0.1:1420`):
 
 ```powershell
 git clone https://github.com/MuradxPulsar/TraceGraph.git
@@ -144,7 +141,7 @@ cd TraceGraph
 .\scripts\start-tracegraph.ps1
 ```
 
-### Option B — Full Desktop Application (Standalone PyInstaller Sidecar + Tauri)
+### Option B — Standalone Desktop Application (PyInstaller Sidecar + Tauri)
 ```powershell
 # 1. Install frontend packages
 npm install
@@ -169,23 +166,25 @@ Upon launch, open **Evidence Wizard** to inspect your host disk (**Your System**
 
 ## 8. Repository Layout & Documentation
 
-- [`src/`](src/) — React/TypeScript 10-screen forensic UI, D3 Canvas Timeline, Cytoscape Ghost Graph, and `TraceGraphClient` API boundary
-- [`engine/`](engine/) — Python FastAPI sidecar, Dissect parsers, SQLite v3 migrations, 4 anti-forensic detectors, graph builder, and `fpdf2` report generator
+- [`src/`](src/) — React/TypeScript CaspCore forensic workstation UI, D3 Canvas Timeline, Cytoscape Causality Graph, and `TraceGraphClient` API boundary
+- [`engine/`](engine/) — Python FastAPI sidecar, Dissect parsers, local disk discovery (`system_disks.py`), SQLite v3 migrations, 4 anti-forensic detectors, graph builder, and `fpdf2` report generator
 - [`src-tauri/`](src-tauri/) — Rust Tauri v2 desktop shell and Windows Job Object sidecar lifecycle manager
+- [`scripts/start-tracegraph.ps1`](scripts/start-tracegraph.ps1) — One-command Windows launcher for engine + UI
 - [`tests/`](tests/) & [`engine/tests/`](engine/tests/) — Vitest, Playwright E2E, synthetic positive/negative detector suites, and lab VHD regression tests
-- [`docs/TraceGraph_Presentation.pptx`](docs/TraceGraph_Presentation.pptx) — 25-slide academic overview and defense presentation (all 28 figures)
+- [`docs/TraceGraph_Presentation.pptx`](docs/TraceGraph_Presentation.pptx) — 25-slide academic overview and defense presentation
 - [`docs/VERIFY.md`](docs/VERIFY.md) & [`docs/PROGRESS.md`](docs/PROGRESS.md) — Milestone progress and verification evidence log
 
 ---
 
 ## 9. Citation, License & Attribution
 
-If you reference **TraceGraph** in academic research, DFIR methodology studies, or coursework, please cite it via [`CITATION.cff`](CITATION.cff) or the BibTeX entry below:
+If you reference **TraceGraph by CaspCore** in academic research, DFIR methodology studies, or coursework, please cite it via [`CITATION.cff`](CITATION.cff) or the BibTeX entry below:
 
 ```bibtex
 @software{seferov2026tracegraph,
   author       = {Seferov, Murad},
-  title        = {TraceGraph: Anti-Forensic Timeline and Ghost Node Reconstruction Workstation},
+  organization = {CaspCore — Cybersecurity Division},
+  title        = {TraceGraph by CaspCore: Anti-Forensic Timeline and Ghost Node Reconstruction Workstation},
   year         = {2026},
   version      = {0.1.0},
   url          = {https://github.com/MuradxPulsar/TraceGraph},
@@ -193,5 +192,5 @@ If you reference **TraceGraph** in academic research, DFIR methodology studies, 
 }
 ```
 
-Copyright © 2026 **Murad Seferov** ([`@MuradxPulsar`](https://github.com/MuradxPulsar)).  
-Distributed under the **Apache License, Version 2.0** — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Downstream forks and redistributions must preserve the copyright notice, [`LICENSE`](LICENSE), and [`NOTICE`](NOTICE), document any modifications, and refrain from reusing the `TraceGraph` brand or custom **`MS`** monogram emblem to represent modified derivatives as official releases.
+Copyright © 2026 **Murad Seferov** ([`@MuradxPulsar`](https://github.com/MuradxPulsar)) · **CaspCore Cybersecurity Division**.  
+Distributed under the **Apache License, Version 2.0** — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Downstream forks and redistributions must preserve the copyright notice, [`LICENSE`](LICENSE), and [`NOTICE`](NOTICE), document any modifications, and refrain from reusing the `TraceGraph` or **`CaspCore`** brand marks to represent modified derivatives as official releases.

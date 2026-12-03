@@ -1,10 +1,11 @@
 cff-version: 1.2.0
 message: "If you use TraceGraph in research, DFIR casework, or academic work, please cite it using the metadata below."
-title: "TraceGraph: Anti-Forensic Timeline & Ghost Node Reconstruction Workstation"
+title: "TraceGraph by CaspCore: Anti-Forensic Timeline & Ghost Node Reconstruction Workstation"
 authors:
   - family-names: "Seferov"
     given-names: "Murad"
     alias: "MuradxPulsar"
+    affiliation: "CaspCore — Cybersecurity Division"
 version: 0.1.0
 date-released: 2026-12-02
 license: Apache-2.0
