@@ -21,6 +21,7 @@ import type {
   Finding,
   GraphData,
   IngestProgressEvent,
+  LocalSystemDisk,
   LogIntegrityData,
   ReportData,
   Rule,
@@ -342,6 +343,10 @@ export class MockClient implements TraceGraphClient {
 
   async cancelIngestJob(_jobId: string): Promise<{ cancelled: boolean }> {
     return Promise.resolve({ cancelled: true });
+  }
+
+  async listSystemDisks(): Promise<LocalSystemDisk[]> {
+    return Promise.resolve([]);
   }
 
   async getCustodyLog(caseId: string): Promise<CustodyEntry[]> {

@@ -432,7 +432,8 @@ def detect_log_gaps(
             )
 
     # 1d. Event Log service kill / total EVTX absence despite active filesystem/execution artifacts
-    if flag_service_absence and len(parsed.evtx_records) == 0:
+    # (Skip on live-OS triage where winevt\Logs files are OS-locked without elevation)
+    if not parsed.is_live_triage and flag_service_absence and len(parsed.evtx_records) == 0:
         active_families: list[str] = []
         activity_timestamps: list[str] = []
         if parsed.prefetch_records:

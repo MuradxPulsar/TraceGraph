@@ -7,11 +7,11 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useState } from "react";
+import { CaspCoreMark } from "@/components/shared/CaspCoreMark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { truncateHash } from "@/lib/utils";
-import { useTraceStore } from "@/store/useTraceStore";
 import type { Case } from "@/types/forensics";
 
 interface TopCaseBarProps {
@@ -21,7 +21,6 @@ interface TopCaseBarProps {
 }
 
 export function TopCaseBar({ activeCase, inspectorOpen, onToggleInspector }: TopCaseBarProps) {
-  const dataMode = useTraceStore((s) => s.dataMode);
   const [copied, setCopied] = useState(false);
 
   const handleCopyHash = async () => {
@@ -38,45 +37,47 @@ export function TopCaseBar({ activeCase, inspectorOpen, onToggleInspector }: Top
   const isTampered = activeCase?.integrityStatus === "tampering-detected";
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#1E2330] bg-[#12151C] px-4">
-      <div className="flex min-w-0 items-center gap-3">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#7C5CFF]">
-            TraceGraph
-          </span>
-          <span className="text-[#1E2330]">/</span>
+    <header className="flex h-[60px] shrink-0 items-center justify-between border-b border-white/[0.09] bg-[#080B10]/95 px-6 backdrop-blur-md">
+      <div className="flex min-w-0 items-center gap-4">
+        <div data-testid="topbar-brand" className="flex shrink-0 items-center gap-2.5">
+          <CaspCoreMark size={26} />
+          <div className="flex flex-col leading-none">
+            <span className="text-[14px] font-semibold tracking-[-0.02em] text-[#F4F6FA]">
+              TraceGraph
+            </span>
+            <span className="mt-0.5 text-[10px] tracking-[0.02em] text-[#8B94A7]">
+              by <span className="font-medium text-white/85">CaspCore</span>
+            </span>
+          </div>
+          <span className="ml-2 h-5 w-px bg-white/[0.09]" aria-hidden="true" />
         </div>
 
         {activeCase ? (
           <div className="flex min-w-0 items-center gap-3">
             <h1
               data-testid="topbar-case-name"
-              className="truncate text-sm font-semibold text-[#E6E8EE]"
+              className="truncate text-[13.5px] font-medium tracking-[-0.01em] text-[#F4F6FA]"
             >
               {activeCase.name}
             </h1>
-
-            <Badge variant="neutral" className="font-forensic">
-              {activeCase.hostName}
-            </Badge>
 
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   type="button"
                   onClick={() => void handleCopyHash()}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#1E2330] bg-[#0B0D12] px-2.5 py-1 font-forensic text-[11px] text-[#8A91A3] transition-colors duration-150 hover:border-[#2C3347] hover:text-[#E6E8EE]"
+                  className="hidden items-center gap-1.5 rounded-md border border-white/[0.09] bg-[#050608] px-2.5 py-1 font-forensic text-[11px] text-[#8B94A7] transition-colors duration-150 hover:border-[#2388F5]/50 hover:text-[#F4F6FA] lg:inline-flex"
                 >
-                  <span>SHA-256: {truncateHash(activeCase.evidenceHash)}</span>
+                  <span>SHA-256 {truncateHash(activeCase.evidenceHash)}</span>
                   {copied ? (
-                    <Check className="h-3 w-3 text-[#2ECC8F]" />
+                    <Check className="h-3 w-3 text-[#00FFAA]" />
                   ) : (
                     <Copy className="h-3 w-3" />
                   )}
                 </button>
               </TooltipTrigger>
               <TooltipContent className="font-forensic text-[11px]">
-                {activeCase.evidenceHash} (click to copy)
+                {activeCase.evidenceHash}
               </TooltipContent>
             </Tooltip>
 
@@ -84,34 +85,24 @@ export function TopCaseBar({ activeCase, inspectorOpen, onToggleInspector }: Top
               <Badge
                 variant="tamper"
                 data-testid="topbar-integrity-status"
-                className="shadow-[0_0_12px_rgba(255,77,94,0.25)]"
+                className="shrink-0 border-dashed"
               >
                 <ShieldAlert className="h-3 w-3" />
                 Tampering Detected
               </Badge>
             ) : (
-              <Badge variant="verified" data-testid="topbar-integrity-status">
+              <Badge variant="verified" data-testid="topbar-integrity-status" className="shrink-0">
                 <ShieldCheck className="h-3 w-3" />
                 Integrity Verified
               </Badge>
             )}
           </div>
         ) : (
-          <span className="text-xs text-[#8A91A3]">Loading active case…</span>
+          <span className="text-xs text-[#8B94A7]">No active case</span>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
-        <span
-          data-testid="topbar-mode-badge"
-          className={`hidden rounded-md border px-2 py-1 font-forensic text-[11px] md:inline-block ${
-            dataMode === "real"
-              ? "border-[#2ECC8F]/40 bg-[#2ECC8F]/10 text-[#2ECC8F]"
-              : "border-[#1E2330] bg-[#0B0D12] text-[#8A91A3]"
-          }`}
-        >
-          {dataMode === "real" ? "REAL ENGINE · UTC" : "LAB MOCK MODE · UTC"}
-        </span>
+      <div className="flex shrink-0 items-center gap-2.5">
         <Button
           type="button"
           variant="secondary"

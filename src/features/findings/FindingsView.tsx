@@ -83,37 +83,36 @@ export function FindingsView() {
   const selectedFindingId = inspectorTarget?.type === "finding" ? inspectorTarget.item.id : null;
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div>
         <div className="mb-1 flex items-center gap-2">
-          <Badge variant="accent">Screen 6</Badge>
-          <span className="font-forensic text-xs text-[#8A91A3]">
-            {activeCase?.hostName ?? "WIN-LAB01"} · {sortedFindings.length} findings
+          <span className="font-forensic text-xs text-[#8B94A7]">
+            {activeCase?.hostName ?? "—"} · {sortedFindings.length} findings
           </span>
         </div>
         <h2
           data-testid="screen-heading"
-          className="text-xl font-semibold tracking-tight text-[#E6E8EE]"
+          className="text-xl font-semibold tracking-tight text-[#F4F6FA]"
         >
           Forensic Findings
         </h2>
-        <p className="mt-1 text-sm text-[#8A91A3]">
+        <p className="mt-1 text-sm text-[#8B94A7]">
           Sortable detections and reconstructed inferences with MITRE ATT&amp;CK mappings and
           clickable evidence links.
         </p>
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#1E2330] bg-[#12151C] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.09] bg-[#0B0E14] p-3">
         <div className="relative min-w-[220px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A91A3]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8B94A7]" />
           <input
             type="search"
             data-testid="findings-search-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search findings, MITRE ID (e.g., T1003.001), or asset..."
-            className="h-8 w-full rounded-[8px] border border-[#1E2330] bg-[#0B0D12] pl-9 pr-3 text-xs text-[#E6E8EE] placeholder:text-[#8A91A3] focus:border-[#7C5CFF] focus:outline-none"
+            className="h-8 w-full rounded-[8px] border border-white/[0.09] bg-[#050608] pl-9 pr-3 text-xs text-[#F4F6FA] placeholder:text-[#8B94A7] focus:border-[#2388F5] focus:outline-none"
           />
         </div>
 
@@ -124,8 +123,8 @@ export function FindingsView() {
           className={cn(
             "rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-colors duration-150",
             inferenceOnly
-              ? "border-[#FF4D5E]/60 bg-[#FF4D5E]/15 text-[#FF4D5E]"
-              : "border-[#1E2330] bg-[#0B0D12] text-[#8A91A3] hover:text-[#E6E8EE]",
+              ? "border-[#F59E0B]/60 bg-[#F59E0B]/15 text-[#F59E0B]"
+              : "border-white/[0.09] bg-[#050608] text-[#8B94A7] hover:text-[#F4F6FA]",
           )}
         >
           Inference Findings Only
@@ -135,59 +134,59 @@ export function FindingsView() {
       {/* Sortable Table */}
       <Card className="overflow-hidden">
         {sortedFindings.length === 0 ? (
-          <CardContent className="py-10 text-center text-sm text-[#8A91A3]">
+          <CardContent className="py-10 text-center text-sm text-[#8B94A7]">
             No findings match the current filter for {activeCase?.name ?? "this case"}.
           </CardContent>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#1E2330] bg-[#0B0D12] text-[11px] uppercase tracking-wider text-[#8A91A3]">
-                  <th className="px-4 py-3 font-medium">Finding &amp; Sources</th>
-                  <th className="px-3 py-3 font-medium">
+                <tr className="border-b border-white/[0.09] bg-[#050608] text-[11px] uppercase tracking-wider text-[#8B94A7]">
+                  <th className="px-5 py-4 font-medium">Finding &amp; Sources</th>
+                  <th className="px-4 py-4 font-medium">
                     <button
                       type="button"
                       data-testid="sort-severity-btn"
                       onClick={() => handleSort("severity")}
-                      className="inline-flex items-center gap-1 hover:text-[#E6E8EE]"
+                      className="inline-flex items-center gap-1 hover:text-[#F4F6FA]"
                     >
                       Severity <ArrowUpDown className="h-3 w-3" />
                     </button>
                   </th>
-                  <th className="px-3 py-3 font-medium">
+                  <th className="px-4 py-4 font-medium">
                     <button
                       type="button"
                       data-testid="sort-mitre-btn"
                       onClick={() => handleSort("mitre")}
-                      className="inline-flex items-center gap-1 hover:text-[#E6E8EE]"
+                      className="inline-flex items-center gap-1 hover:text-[#F4F6FA]"
                     >
                       MITRE <ArrowUpDown className="h-3 w-3" />
                     </button>
                   </th>
-                  <th className="px-3 py-3 font-medium">
+                  <th className="px-4 py-4 font-medium">
                     <button
                       type="button"
                       data-testid="sort-confidence-btn"
                       onClick={() => handleSort("confidence")}
-                      className="inline-flex items-center gap-1 hover:text-[#E6E8EE]"
+                      className="inline-flex items-center gap-1 hover:text-[#F4F6FA]"
                     >
                       Confidence <ArrowUpDown className="h-3 w-3" />
                     </button>
                   </th>
-                  <th className="px-3 py-3 font-medium">
+                  <th className="px-4 py-4 font-medium">
                     <button
                       type="button"
                       data-testid="sort-time-btn"
                       onClick={() => handleSort("time")}
-                      className="inline-flex items-center gap-1 hover:text-[#E6E8EE]"
+                      className="inline-flex items-center gap-1 hover:text-[#F4F6FA]"
                     >
                       Window (UTC) <ArrowUpDown className="h-3 w-3" />
                     </button>
                   </th>
-                  <th className="px-4 py-3 text-right font-medium">Evidence Links</th>
+                  <th className="px-5 py-4 text-right font-medium">Evidence Links</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1E2330]">
+              <tbody className="divide-y divide-white/[0.08]">
                 {sortedFindings.map((f) => {
                   const isSelected = selectedFindingId === f.id;
                   const isSrumOnly = f.sources.length === 1 && f.sources[0] === "SRUM";
@@ -199,15 +198,15 @@ export function FindingsView() {
                       onClick={() => inspectTarget({ type: "finding", item: f })}
                       className={cn(
                         "cursor-pointer transition-colors duration-150",
-                        isSelected ? "bg-[#7C5CFF]/15" : "hover:bg-[#171B24]/80",
+                        isSelected ? "bg-[#2388F5]/15" : "hover:bg-[#111621]/80",
                       )}
                     >
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-4">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold text-[#E6E8EE]">{f.title}</span>
+                          <span className="font-semibold text-[#F4F6FA]">{f.title}</span>
                           <InferenceBadge kind={f.kind} />
                         </div>
-                        <div className="mt-0.5 font-forensic text-[11px] text-[#8A91A3]">
+                        <div className="mt-0.5 font-forensic text-[11px] text-[#8B94A7]">
                           {f.affectedAsset}
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1">
@@ -218,7 +217,7 @@ export function FindingsView() {
                         </div>
                       </td>
 
-                      <td className="px-3 py-3 align-top">
+                      <td className="px-4 py-4 align-top">
                         <Badge
                           variant={
                             f.severity === "critical"
@@ -233,15 +232,15 @@ export function FindingsView() {
                         </Badge>
                       </td>
 
-                      <td className="px-3 py-3 align-top font-forensic text-[#35C7E8]">
+                      <td className="px-4 py-4 align-top font-forensic text-[#3B9EFF]">
                         {f.mitreId ?? "—"}
                       </td>
 
-                      <td className="px-3 py-3 align-top">
+                      <td className="px-4 py-4 align-top">
                         <ConfidenceBadge confidence={f.confidence} />
                       </td>
 
-                      <td className="px-3 py-3 align-top">
+                      <td className="px-4 py-4 align-top">
                         {isSrumOnly ? (
                           <SrumWindowBadge window={f.timeWindow} includeDate />
                         ) : (
@@ -249,7 +248,7 @@ export function FindingsView() {
                         )}
                       </td>
 
-                      <td className="px-4 py-3 text-right align-top">
+                      <td className="px-5 py-4 text-right align-top">
                         <div
                           className="inline-flex items-center gap-1"
                           onClick={(e) => e.stopPropagation()}

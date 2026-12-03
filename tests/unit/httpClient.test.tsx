@@ -89,7 +89,7 @@ describe("HttpClient & Demo/Real Mode Switching", () => {
     await expect(client.listCases()).rejects.toBeInstanceOf(EngineUnavailableError);
   });
 
-  it("toggles Demo data / Real data in Settings and shows graceful error banner when engine is offline", async () => {
+  it("shows graceful error banner and Engine Offline status when real engine is unreachable", async () => {
     const user = userEvent.setup();
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
@@ -103,18 +103,18 @@ describe("HttpClient & Demo/Real Mode Switching", () => {
 
       await user.click(screen.getByTestId("nav-settings"));
       await waitFor(() => {
-        expect(screen.getByTestId("data-mode-real-btn")).toBeInTheDocument();
+        expect(screen.getByTestId("engine-status-badge")).toBeInTheDocument();
       });
 
-      await user.click(screen.getByTestId("data-mode-real-btn"));
+      await useTraceStore.getState().setDataMode("real");
 
       await waitFor(() => {
         expect(screen.getByTestId("global-error-banner")).toBeInTheDocument();
       });
-      expect(screen.getByTestId("engine-status-badge")).toHaveTextContent("Engine Unreachable");
+      expect(screen.getByTestId("engine-status-badge")).toHaveTextContent("Engine Offline");
 
-      // Recover back to Demo data cleanly
-      await user.click(screen.getByRole("button", { name: "Switch to Demo Data" }));
+      // Dismiss error banner cleanly
+      await user.click(screen.getByRole("button", { name: "Dismiss" }));
       await waitFor(() => {
         expect(screen.queryByTestId("global-error-banner")).not.toBeInTheDocument();
       });

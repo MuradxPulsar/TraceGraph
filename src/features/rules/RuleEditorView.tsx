@@ -71,23 +71,22 @@ export function RuleEditorView() {
   };
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-1 flex items-center gap-2">
-            <Badge variant="accent">Screen 8</Badge>
-            <span className="font-forensic text-xs text-[#8A91A3]">
+            <span className="font-forensic text-xs text-[#8B94A7]">
               {rules.filter((r) => r.enabled).length} / {rules.length} detectors active · SQLite
               persisted
             </span>
           </div>
           <h2
             data-testid="screen-heading"
-            className="text-xl font-semibold tracking-tight text-[#E6E8EE]"
+            className="text-xl font-semibold tracking-tight text-[#F4F6FA]"
           >
             Rule Editor
           </h2>
-          <p className="mt-1 text-sm text-[#8A91A3]">
+          <p className="mt-1 text-sm text-[#8B94A7]">
             Configure real SQLite-backed anti-forensic detectors and thresholds. Free-form
             YAML/Sigma code remains UI-only preview.
           </p>
@@ -107,19 +106,19 @@ export function RuleEditorView() {
       </div>
 
       {/* Documented Confidence Policy Banner */}
-      <Card data-testid="confidence-policy-card" className="border-[#7C5CFF]/35 bg-[#7C5CFF]/5">
+      <Card data-testid="confidence-policy-card" className="border-[#2388F5]/35 bg-[#2388F5]/5">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
-          <div className="font-semibold text-[#E6E8EE]">Standardized Confidence Policy</div>
-          <div className="flex flex-wrap items-center gap-3 text-[#8A91A3]">
+          <div className="font-semibold text-[#F4F6FA]">Standardized Confidence Policy</div>
+          <div className="flex flex-wrap items-center gap-3 text-[#8B94A7]">
             <span>
-              <strong className="text-[#2ECC8F]">high</strong> = 2+ independent artifact families
+              <strong className="text-[#00FFAA]">high</strong> = 2+ independent artifact families
               agree
             </span>
             <span>
-              <strong className="text-[#FFB020]">medium</strong> = 1 strong artifact family
+              <strong className="text-[#F59E0B]">medium</strong> = 1 strong artifact family
             </span>
             <span>
-              <strong className="text-[#E6E8EE]">low</strong> = weak or ambiguous heuristic signal
+              <strong className="text-[#F4F6FA]">low</strong> = weak or ambiguous heuristic signal
             </span>
           </div>
         </CardContent>
@@ -142,8 +141,8 @@ export function RuleEditorView() {
                   className={cn(
                     "flex items-start justify-between gap-3 rounded-[10px] border p-3 transition-colors duration-150",
                     isSelected
-                      ? "border-[#7C5CFF] bg-[#7C5CFF]/10"
-                      : "border-[#1E2330] bg-[#0B0D12] hover:border-[#2C3347]",
+                      ? "border-[#2388F5] bg-[#2388F5]/10"
+                      : "border-white/[0.09] bg-[#050608] hover:border-[#2B3448]",
                   )}
                 >
                   <button
@@ -153,14 +152,14 @@ export function RuleEditorView() {
                     className="flex flex-1 flex-col gap-1 text-left"
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-semibold text-[#E6E8EE]">{rule.name}</span>
+                      <span className="text-xs font-semibold text-[#F4F6FA]">{rule.name}</span>
                       {rule.mitreId && (
-                        <span className="font-forensic text-[11px] text-[#35C7E8]">
+                        <span className="font-forensic text-[11px] text-[#3B9EFF]">
                           {rule.mitreId}
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] leading-relaxed text-[#8A91A3]">{rule.description}</p>
+                    <p className="text-[11px] leading-relaxed text-[#8B94A7]">{rule.description}</p>
                     <div className="mt-1 flex flex-wrap gap-1">
                       {rule.sources.map((src) => (
                         <ArtifactSourcePill key={src} source={src} />
@@ -184,10 +183,10 @@ export function RuleEditorView() {
         <Card className="lg:col-span-7">
           {activeRule ? (
             <>
-              <CardHeader className="border-b border-[#1E2330] pb-3">
+              <CardHeader className="border-b border-white/[0.09] pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Code2 className="h-4 w-4 text-[#7C5CFF]" />
+                    <Code2 className="h-4 w-4 text-[#2388F5]" />
                     <CardTitle data-testid="editor-rule-title">{activeRule.name}</CardTitle>
                     <Badge variant={activeRule.enabled ? "verified" : "neutral"}>
                       {activeRule.enabled ? "Enabled" : "Disabled"}
@@ -222,10 +221,10 @@ export function RuleEditorView() {
                 {Object.keys(draftParams).length > 0 && (
                   <div
                     data-testid="rule-params-panel"
-                    className="mb-4 rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-3"
+                    className="mb-4 rounded-[10px] border border-white/[0.09] bg-[#050608] p-3"
                   >
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#E6E8EE]">
+                      <span className="text-xs font-semibold text-[#F4F6FA]">
                         Real Detector Thresholds (Persisted in SQLite)
                       </span>
                       <Button
@@ -241,9 +240,9 @@ export function RuleEditorView() {
                       {Object.entries(draftParams).map(([key, val]) => (
                         <label
                           key={key}
-                          className="flex items-center justify-between gap-2 rounded-[8px] border border-[#1E2330] bg-[#12151C] px-2.5 py-1.5 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-[8px] border border-white/[0.09] bg-[#0B0E14] px-2.5 py-1.5 text-xs"
                         >
-                          <span className="font-forensic text-[11px] text-[#8A91A3]">{key}</span>
+                          <span className="font-forensic text-[11px] text-[#8B94A7]">{key}</span>
                           <input
                             type="number"
                             data-testid={`param-input-${key}`}
@@ -254,7 +253,7 @@ export function RuleEditorView() {
                                 [key]: Number(e.target.value),
                               }))
                             }
-                            className="w-24 rounded border border-[#1E2330] bg-[#0B0D12] px-2 py-0.5 text-right font-forensic text-xs text-[#E6E8EE] focus:border-[#7C5CFF] focus:outline-none"
+                            className="w-24 rounded border border-white/[0.09] bg-[#050608] px-2 py-0.5 text-right font-forensic text-xs text-[#F4F6FA] focus:border-[#2388F5] focus:outline-none"
                           />
                         </label>
                       ))}
@@ -262,7 +261,7 @@ export function RuleEditorView() {
                   </div>
                 )}
 
-                <div className="mb-1.5 flex items-center justify-between text-[11px] text-[#8A91A3]">
+                <div className="mb-1.5 flex items-center justify-between text-[11px] text-[#8B94A7]">
                   <span>Rule DSL Definition (UI-only preview)</span>
                   <span className="font-forensic">
                     {activeRule.isRealDetector
@@ -271,10 +270,10 @@ export function RuleEditorView() {
                   </span>
                 </div>
 
-                <div className="flex overflow-hidden rounded-[10px] border border-[#1E2330] bg-[#0B0D12]">
+                <div className="flex overflow-hidden rounded-[10px] border border-white/[0.09] bg-[#050608]">
                   <div
                     aria-hidden="true"
-                    className="select-none border-r border-[#1E2330] bg-[#0E1118] px-3 py-3 text-right font-forensic text-xs leading-6 text-[#8A91A3]/60"
+                    className="select-none border-r border-white/[0.09] bg-[#0E1118] px-4 py-4 text-right font-forensic text-xs leading-6 text-[#8B94A7]/60"
                   >
                     {lines.map((_, idx) => (
                       <div key={idx}>{idx + 1}</div>
@@ -287,14 +286,14 @@ export function RuleEditorView() {
                     rows={Math.max(12, lines.length + 2)}
                     value={draftCode}
                     onChange={(e) => setDraftCode(e.target.value)}
-                    className="w-full resize-none bg-transparent p-3 font-forensic text-xs leading-6 text-[#E6E8EE] focus:outline-none"
+                    className="w-full resize-none bg-transparent p-3 font-forensic text-xs leading-6 text-[#F4F6FA] focus:outline-none"
                   />
                 </div>
 
                 {statusMessage && (
                   <div
                     data-testid="rule-editor-status"
-                    className="mt-3 flex items-center gap-1.5 text-xs text-[#2ECC8F]"
+                    className="mt-3 flex items-center gap-1.5 text-xs text-[#00FFAA]"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {statusMessage}
@@ -303,7 +302,7 @@ export function RuleEditorView() {
               </CardContent>
             </>
           ) : (
-            <CardContent className="py-12 text-center text-xs text-[#8A91A3]">
+            <CardContent className="py-12 text-center text-xs text-[#8B94A7]">
               Select a rule to inspect or edit.
             </CardContent>
           )}

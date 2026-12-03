@@ -61,8 +61,9 @@ def detect_usn_reset(
     max_lag_minutes = max(1, cfg.int_param("maxLagMinutes", 15))
     min_gap_bytes = max(4096, cfg.int_param("minUsnGapBytes", 65536))
 
-    # 3a. Deleted / completely absent $UsnJrnl on active NTFS volume
-    if len(parsed.usn_records) == 0 and len(parsed.mft_entries) >= 20:
+    # 3a. Deleted / completely absent $UsnJrnl on active offline NTFS volume
+    # (Skip on live-OS triage where raw $Extend\$UsnJrnl:$J is locked by Windows)
+    if not parsed.is_live_triage and len(parsed.usn_records) == 0 and len(parsed.mft_entries) >= 20:
         families = ["MFT"]
         if parsed.prefetch_records:
             families.append("Prefetch")

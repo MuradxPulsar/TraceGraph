@@ -7,7 +7,7 @@ import eslintConfigPrettier from "eslint-config-prettier";
 
 export default tseslint.config(
   {
-    ignores: ["dist", "src-tauri", "node_modules", "playwright-report", "test-results"],
+    ignores: ["dist", "src-tauri", "engine", "node_modules", "playwright-report", "test-results"],
   },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommendedTypeChecked],

@@ -46,9 +46,9 @@ export function ArtifactSourcePill({ source }: { source: ArtifactSource }) {
       <TooltipTrigger asChild>
         <span
           data-testid={`source-pill-${source}`}
-          className="inline-flex items-center gap-1 rounded-md border border-[#1E2330] bg-[#171B24] px-2 py-0.5 font-forensic text-[11px] text-[#E6E8EE]"
+          className="inline-flex items-center gap-1 rounded-md border border-white/[0.09] bg-white/[0.03] px-2 py-0.5 font-forensic text-[11px] text-[#F4F6FA]"
         >
-          {presenceOnly && <Eye className="h-3 w-3 text-[#FFB020]" />}
+          {presenceOnly && <Eye className="h-3 w-3 text-[#F59E0B]" />}
           {source}
         </span>
       </TooltipTrigger>
@@ -63,7 +63,7 @@ export function PresenceEvidenceNotice({ sources }: { sources: ArtifactSource[] 
   return (
     <div
       data-testid="presence-evidence-notice"
-      className="flex items-start gap-2 rounded-[10px] border border-[#FFB020]/35 bg-[#FFB020]/10 px-3 py-2 text-xs text-[#FFB020]"
+      className="flex items-start gap-2 rounded-[10px] border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-3 py-2 text-xs text-[#F59E0B]"
     >
       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span>

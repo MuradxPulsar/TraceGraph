@@ -96,17 +96,17 @@ export function getConfidenceMeta(confidence: ConfidenceLevel): {
     case "high":
       return {
         label: "High confidence",
-        colorClass: "text-[#2ECC8F] border-[#2ECC8F]/40 bg-[#2ECC8F]/10",
+        colorClass: "text-[#00FFAA] border-[#00FFAA]/35 bg-[#00FFAA]/10",
       };
     case "medium":
       return {
         label: "Medium confidence",
-        colorClass: "text-[#FFB020] border-[#FFB020]/40 bg-[#FFB020]/10",
+        colorClass: "text-[#F59E0B] border-[#F59E0B]/40 bg-[#F59E0B]/10",
       };
     case "low":
       return {
         label: "Low confidence",
-        colorClass: "text-[#8A91A3] border-[#1E2330] bg-[#171B24]",
+        colorClass: "text-[#8B94A7] border-white/[0.09] bg-white/[0.03]",
       };
   }
 }

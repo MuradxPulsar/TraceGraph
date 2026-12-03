@@ -49,22 +49,21 @@ export function ReportView() {
   };
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5">
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-1 flex items-center gap-2">
-            <Badge variant="accent">Screen 9</Badge>
-            <span className="font-forensic text-xs text-[#8A91A3]">
-              {activeCase?.hostName ?? "WIN-LAB01"} · Case Report Preview
+            <span className="font-forensic text-xs text-[#8B94A7]">
+              {activeCase?.hostName ?? "—"} · Case Report Preview
             </span>
           </div>
           <h2
             data-testid="screen-heading"
-            className="text-xl font-semibold tracking-tight text-[#E6E8EE]"
+            className="text-xl font-semibold tracking-tight text-[#F4F6FA]"
           >
             Forensic Report
           </h2>
-          <p className="mt-1 text-sm text-[#8A91A3]">
+          <p className="mt-1 text-sm text-[#8B94A7]">
             Review executive findings, anti-forensic indicators, and honesty disclosures before
             exporting.
           </p>
@@ -96,7 +95,7 @@ export function ReportView() {
       {exportNotice && (
         <div
           data-testid="report-export-notice"
-          className="flex items-center gap-2 rounded-[10px] border border-[#2ECC8F]/45 bg-[#2ECC8F]/10 px-4 py-2.5 text-xs text-[#2ECC8F]"
+          className="flex items-center gap-2 rounded-[10px] border border-[#00FFAA]/45 bg-[#00FFAA]/10 px-4 py-2.5 text-xs text-[#00FFAA]"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           {exportNotice}
@@ -105,13 +104,13 @@ export function ReportView() {
 
       {report && activeCase ? (
         <Card data-testid="report-preview-card" className="p-2">
-          <CardHeader className="border-b border-[#1E2330]">
+          <CardHeader className="border-b border-white/[0.09]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-[#7C5CFF]" />
+                <FileText className="h-4 w-4 text-[#2388F5]" />
                 <CardTitle className="text-base">{activeCase.name}</CardTitle>
               </div>
-              <span className="text-xs text-[#8A91A3]">
+              <span className="text-xs text-[#8B94A7]">
                 Generated: <UtcTimestamp iso={report.generatedAt} />
               </span>
             </div>
@@ -124,19 +123,19 @@ export function ReportView() {
           <CardContent className="flex flex-col gap-6 pt-5">
             {/* Executive Summary */}
             <section>
-              <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-[#8A91A3]">
+              <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-[#8B94A7]">
                 Executive Summary
               </h3>
-              <p className="text-sm leading-relaxed text-[#E6E8EE]">{report.executiveSummary}</p>
+              <p className="text-sm leading-relaxed text-[#F4F6FA]">{report.executiveSummary}</p>
             </section>
 
             {/* Anti-Forensics Summary */}
             <section>
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#FF4D5E]">
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#F59E0B]">
                 <ShieldAlert className="h-3.5 w-3.5" />
                 Anti-Forensic &amp; Tampering Indicators
               </h3>
-              <ul className="flex flex-col gap-1.5 rounded-[10px] border border-[#FF4D5E]/35 bg-[#FF4D5E]/5 p-4 text-xs text-[#E6E8EE]">
+              <ul className="flex flex-col gap-1.5 rounded-[10px] border border-[#F59E0B]/35 bg-[#F59E0B]/5 p-4 text-xs text-[#F4F6FA]">
                 {report.antiForensicsSummary.map((line, i) => (
                   <li key={i} className="leading-relaxed">
                     • {line}
@@ -148,18 +147,18 @@ export function ReportView() {
             {/* MITRE Summary */}
             {report.mitreTechniques.length > 0 && (
               <section>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8A91A3]">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8B94A7]">
                   MITRE ATT&amp;CK Coverage
                 </h3>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {report.mitreTechniques.map((m) => (
                     <div
                       key={m.id}
-                      className="flex items-center justify-between rounded-[8px] border border-[#1E2330] bg-[#0B0D12] px-3 py-2 text-xs"
+                      className="flex items-center justify-between rounded-[8px] border border-white/[0.09] bg-[#050608] px-3 py-2 text-xs"
                     >
                       <div>
-                        <span className="font-forensic font-semibold text-[#35C7E8]">{m.id}</span>
-                        <span className="ml-2 text-[#E6E8EE]">{m.name}</span>
+                        <span className="font-forensic font-semibold text-[#3B9EFF]">{m.id}</span>
+                        <span className="ml-2 text-[#F4F6FA]">{m.name}</span>
                       </div>
                       <Badge variant="neutral">{m.count}</Badge>
                     </div>
@@ -171,17 +170,17 @@ export function ReportView() {
             {/* Findings Appendix */}
             {findings.length > 0 && (
               <section>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8A91A3]">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8B94A7]">
                   Key Findings ({findings.length})
                 </h3>
-                <div className="divide-y divide-[#1E2330] rounded-[10px] border border-[#1E2330] bg-[#0B0D12]">
+                <div className="divide-y divide-white/[0.08] rounded-[10px] border border-white/[0.09] bg-[#050608]">
                   {findings.map((f) => {
                     const isSrumOnly = f.sources.length === 1 && f.sources[0] === "SRUM";
                     return (
-                      <div key={f.id} className="flex flex-col gap-1 px-4 py-3 text-xs">
+                      <div key={f.id} className="flex flex-col gap-1 px-5 py-4 text-xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-[#E6E8EE]">{f.title}</span>
+                            <span className="font-semibold text-[#F4F6FA]">{f.title}</span>
                             <InferenceBadge kind={f.kind} />
                             <ConfidenceBadge confidence={f.confidence} />
                           </div>
@@ -191,7 +190,7 @@ export function ReportView() {
                             <UtcTimestamp iso={f.timeWindow.start} />
                           )}
                         </div>
-                        <p className="text-[#8A91A3]">{f.description}</p>
+                        <p className="text-[#8B94A7]">{f.description}</p>
                       </div>
                     );
                   })}
@@ -201,10 +200,10 @@ export function ReportView() {
 
             {/* Honesty Disclosures */}
             <section>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#FFB020]">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#F59E0B]">
                 Forensic Honesty &amp; Methodology Disclosures
               </h3>
-              <ul className="flex flex-col gap-1 rounded-[10px] border border-[#FFB020]/35 bg-[#FFB020]/5 p-4 text-xs text-[#FFB020]">
+              <ul className="flex flex-col gap-1 rounded-[10px] border border-[#F59E0B]/35 bg-[#F59E0B]/5 p-4 text-xs text-[#F59E0B]">
                 {report.honestyDisclosures.map((d, i) => (
                   <li key={i}>• {d}</li>
                 ))}
@@ -214,10 +213,10 @@ export function ReportView() {
             {/* Evidence-Cited Narrative */}
             {report.citedNarrative && report.citedNarrative.length > 0 && (
               <section data-testid="report-cited-narrative">
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8A91A3]">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8B94A7]">
                   Evidence-Cited Narrative
                 </h3>
-                <ul className="flex flex-col gap-1.5 rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-4 text-xs text-[#E6E8EE]/90">
+                <ul className="flex flex-col gap-1.5 rounded-[10px] border border-white/[0.09] bg-[#050608] p-4 text-xs text-[#F4F6FA]/90">
                   {report.citedNarrative.map((line, i) => (
                     <li key={i} className="leading-relaxed">
                       • {line}
@@ -230,10 +229,10 @@ export function ReportView() {
             {/* Forensic Limitations (SSD TRIM, Log Service Kill, Unparsed Sources) */}
             {report.limitations && report.limitations.length > 0 && (
               <section data-testid="report-limitations">
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8A91A3]">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8B94A7]">
                   Forensic Limitations &amp; Acquisition Scope
                 </h3>
-                <ul className="flex flex-col gap-1.5 rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-4 text-xs text-[#8A91A3]">
+                <ul className="flex flex-col gap-1.5 rounded-[10px] border border-white/[0.09] bg-[#050608] p-4 text-xs text-[#8B94A7]">
                   {report.limitations.map((lim, i) => (
                     <li key={i} className="leading-relaxed">
                       • {lim}
@@ -247,17 +246,17 @@ export function ReportView() {
             {((report.evidenceHashes && report.evidenceHashes.length > 0) ||
               (report.custodyRows && report.custodyRows.length > 0)) && (
               <section data-testid="report-custody-section" className="flex flex-col gap-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8A91A3]">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8B94A7]">
                   Evidence Hashes &amp; Chain of Custody
                 </h3>
                 {report.evidenceHashes && report.evidenceHashes.length > 0 && (
-                  <div className="divide-y divide-[#1E2330] rounded-[10px] border border-[#1E2330] bg-[#0B0D12] text-xs">
+                  <div className="divide-y divide-white/[0.08] rounded-[10px] border border-white/[0.09] bg-[#050608] text-xs">
                     {report.evidenceHashes.map((h) => (
                       <div key={h.evidenceId} className="flex flex-wrap justify-between gap-2 p-3">
-                        <span className="font-forensic text-[#E6E8EE]">
+                        <span className="font-forensic text-[#F4F6FA]">
                           {h.evidenceId} · {h.filename} ({h.imageType})
                         </span>
-                        <span className="font-forensic text-[11px] text-[#35C7E8]">
+                        <span className="font-forensic text-[11px] text-[#3B9EFF]">
                           SHA-256: {h.sha256}
                         </span>
                       </div>
@@ -265,9 +264,9 @@ export function ReportView() {
                   </div>
                 )}
                 {report.custodyRows && report.custodyRows.length > 0 && (
-                  <div className="overflow-x-auto rounded-[10px] border border-[#1E2330] bg-[#0B0D12]">
+                  <div className="overflow-x-auto rounded-[10px] border border-white/[0.09] bg-[#050608]">
                     <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[#1E2330] text-[10px] uppercase text-[#8A91A3]">
+                      <thead className="border-b border-white/[0.09] text-[10px] uppercase text-[#8B94A7]">
                         <tr>
                           <th className="px-3 py-2">When (UTC)</th>
                           <th className="px-3 py-2">Actor</th>
@@ -275,17 +274,17 @@ export function ReportView() {
                           <th className="px-3 py-2">Evidence</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#1E2330]/60">
+                      <tbody className="divide-y divide-white/[0.08]/60">
                         {report.custodyRows.map((c) => (
                           <tr key={c.id}>
-                            <td className="px-3 py-2 font-forensic text-[11px] text-[#8A91A3]">
+                            <td className="px-3 py-2 font-forensic text-[11px] text-[#8B94A7]">
                               {c.whenUtc}
                             </td>
-                            <td className="px-3 py-2 text-[#E6E8EE]">{c.who}</td>
-                            <td className="px-3 py-2 font-forensic text-[11px] text-[#2ECC8F]">
+                            <td className="px-3 py-2 text-[#F4F6FA]">{c.who}</td>
+                            <td className="px-3 py-2 font-forensic text-[11px] text-[#00FFAA]">
                               {c.what}
                             </td>
-                            <td className="px-3 py-2 font-forensic text-[11px] text-[#8A91A3]">
+                            <td className="px-3 py-2 font-forensic text-[11px] text-[#8B94A7]">
                               {c.evidenceId ?? "-"}
                             </td>
                           </tr>

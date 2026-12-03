@@ -24,12 +24,12 @@ export function InspectorPanel({ open, target, onClose }: InspectorPanelProps) {
     <aside
       data-testid="inspector-panel"
       aria-label="Forensic Inspector"
-      className="flex h-full w-[340px] shrink-0 flex-col border-l border-[#1E2330] bg-[#12151C]"
+      className="flex h-full w-[372px] shrink-0 flex-col border-l border-white/[0.09] bg-[#080B11]/95 backdrop-blur-md"
     >
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#1E2330] px-4">
+      <div className="flex h-[52px] shrink-0 items-center justify-between border-b border-white/[0.09] px-5">
         <div className="flex items-center gap-2">
-          <Info className="h-4 w-4 text-[#7C5CFF]" />
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#E6E8EE]">
+          <Info className="h-4 w-4 text-[#2388F5]" />
+          <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#F4F6FA]">
             Inspector
           </h2>
         </div>
@@ -37,15 +37,15 @@ export function InspectorPanel({ open, target, onClose }: InspectorPanelProps) {
           type="button"
           aria-label="Close Inspector"
           onClick={onClose}
-          className="rounded-md p-1 text-[#8A91A3] transition-colors duration-150 hover:bg-[#171B24] hover:text-[#E6E8EE]"
+          className="rounded-md p-1.5 text-[#8B94A7] transition-colors duration-150 hover:bg-white/[0.06] hover:text-[#F4F6FA]"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-5">
         {!target ? (
-          <div className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-4 text-xs text-[#8A91A3]">
+          <div className="rounded-[10px] border border-white/[0.09] bg-[#050608] p-4 text-xs text-[#8B94A7]">
             Select any event, graph node, finding, or log gap to inspect its forensic provenance,
             confidence level, and source artifacts.
           </div>
@@ -69,11 +69,11 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
             <InferenceBadge kind={node.kind} />
             <ConfidenceBadge confidence={node.confidence} />
           </div>
-          <h3 data-testid="inspector-title" className="text-sm font-semibold text-[#E6E8EE]">
+          <h3 data-testid="inspector-title" className="text-sm font-semibold text-[#F4F6FA]">
             {node.label}
           </h3>
           {node.mitreId && (
-            <div className="mt-1 font-forensic text-[11px] text-[#35C7E8]">
+            <div className="mt-1 font-forensic text-[11px] text-[#3B9EFF]">
               MITRE ATT&amp;CK: {node.mitreId}
             </div>
           )}
@@ -81,8 +81,8 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
 
         <PresenceEvidenceNotice sources={node.sources} />
 
-        <div className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-3">
-          <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+        <div className="rounded-[10px] border border-white/[0.09] bg-[#050608] p-3">
+          <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8B94A7]">
             Time Window (UTC)
           </div>
           {isSrumOnly ? (
@@ -100,27 +100,27 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
         <SourcesSection sources={node.sources} />
 
         <div>
-          <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+          <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8B94A7]">
             Summary
           </div>
-          <p className="text-xs leading-relaxed text-[#E6E8EE]/90">{node.summary}</p>
+          <p className="text-xs leading-relaxed text-[#F4F6FA]/90">{node.summary}</p>
         </div>
 
         {node.why && (
-          <div className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-3">
-            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+          <div className="rounded-[10px] border border-white/[0.09] bg-[#050608] p-3">
+            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8B94A7]">
               Why Flagged
             </div>
-            <p className="text-xs leading-relaxed text-[#E6E8EE]/90">{node.why}</p>
+            <p className="text-xs leading-relaxed text-[#F4F6FA]/90">{node.why}</p>
           </div>
         )}
 
         {node.knownFalsePositives && (
-          <div className="rounded-[10px] border border-[#FFB020]/30 bg-[#FFB020]/5 p-3">
-            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#FFB020]">
+          <div className="rounded-[10px] border border-[#F59E0B]/30 bg-[#F59E0B]/5 p-3">
+            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#F59E0B]">
               Known False Positives
             </div>
-            <p className="text-xs leading-relaxed text-[#E6E8EE]/85">{node.knownFalsePositives}</p>
+            <p className="text-xs leading-relaxed text-[#F4F6FA]/85">{node.knownFalsePositives}</p>
           </div>
         )}
 
@@ -141,11 +141,11 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
             <InferenceBadge kind={ev.kind} />
             <ConfidenceBadge confidence={ev.confidence} />
           </div>
-          <h3 data-testid="inspector-title" className="text-sm font-semibold text-[#E6E8EE]">
+          <h3 data-testid="inspector-title" className="text-sm font-semibold text-[#F4F6FA]">
             {ev.title}
           </h3>
           {ev.mitreId && (
-            <div className="mt-1 font-forensic text-[11px] text-[#35C7E8]">
+            <div className="mt-1 font-forensic text-[11px] text-[#3B9EFF]">
               MITRE ATT&amp;CK: {ev.mitreId}
             </div>
           )}
@@ -153,15 +153,15 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
 
         <PresenceEvidenceNotice sources={ev.sources} />
 
-        <div className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-3">
-          <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+        <div className="rounded-[10px] border border-white/[0.09] bg-[#050608] p-3">
+          <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8B94A7]">
             {isSrum ? "Hourly SRUM Window (UTC)" : "Timestamp (UTC)"}
           </div>
           {isSrum ? (
             <div className="flex flex-col gap-1.5">
               <SrumWindowBadge window={ev.timeWindow} includeDate />
               {ev.srumBytesOutbound !== undefined && (
-                <span className="font-forensic text-xs text-[#E6E8EE]">
+                <span className="font-forensic text-xs text-[#F4F6FA]">
                   Outbound: {formatBytes(ev.srumBytesOutbound)}
                 </span>
               )}
@@ -174,10 +174,10 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
         <SourcesSection sources={ev.sources} />
 
         <div>
-          <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+          <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8B94A7]">
             Forensic Context
           </div>
-          <p className="text-xs leading-relaxed text-[#E6E8EE]/90">{ev.summary}</p>
+          <p className="text-xs leading-relaxed text-[#F4F6FA]/90">{ev.summary}</p>
         </div>
 
         <MetadataTable metadata={ev.details} />
@@ -196,11 +196,11 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
             <InferenceBadge kind={f.kind} />
             <ConfidenceBadge confidence={f.confidence} />
           </div>
-          <h3 data-testid="inspector-title" className="text-sm font-semibold text-[#E6E8EE]">
+          <h3 data-testid="inspector-title" className="text-sm font-semibold text-[#F4F6FA]">
             {f.title}
           </h3>
           {f.mitreId && (
-            <div className="mt-1 font-forensic text-[11px] text-[#35C7E8]">
+            <div className="mt-1 font-forensic text-[11px] text-[#3B9EFF]">
               {f.mitreId} · {f.mitreTactic}
             </div>
           )}
@@ -208,8 +208,8 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
 
         <PresenceEvidenceNotice sources={f.sources} />
 
-        <div className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-3">
-          <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+        <div className="rounded-[10px] border border-white/[0.09] bg-[#050608] p-3">
+          <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8B94A7]">
             Time Window (UTC)
           </div>
           {isSrumOnly ? (
@@ -225,41 +225,41 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
         <SourcesSection sources={f.sources} />
 
         <div>
-          <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+          <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8B94A7]">
             Analysis
           </div>
-          <p className="text-xs leading-relaxed text-[#E6E8EE]/90">{f.description}</p>
+          <p className="text-xs leading-relaxed text-[#F4F6FA]/90">{f.description}</p>
         </div>
 
         {f.why && (
           <div
             data-testid="inspector-why"
-            className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-3"
+            className="rounded-[10px] border border-white/[0.09] bg-[#050608] p-3"
           >
-            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8B94A7]">
               Why Flagged
             </div>
-            <p className="text-xs leading-relaxed text-[#E6E8EE]/90">{f.why}</p>
+            <p className="text-xs leading-relaxed text-[#F4F6FA]/90">{f.why}</p>
           </div>
         )}
 
         {f.knownFalsePositives && (
           <div
             data-testid="inspector-false-positives"
-            className="rounded-[10px] border border-[#FFB020]/30 bg-[#FFB020]/5 p-3"
+            className="rounded-[10px] border border-[#F59E0B]/30 bg-[#F59E0B]/5 p-3"
           >
-            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#FFB020]">
+            <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#F59E0B]">
               Known False Positives
             </div>
-            <p className="text-xs leading-relaxed text-[#E6E8EE]/85">{f.knownFalsePositives}</p>
+            <p className="text-xs leading-relaxed text-[#F4F6FA]/85">{f.knownFalsePositives}</p>
           </div>
         )}
 
-        <div className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-3">
-          <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+        <div className="rounded-[10px] border border-white/[0.09] bg-[#050608] p-3">
+          <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-[#8B94A7]">
             Recommended Action
           </div>
-          <p className="text-xs text-[#E6E8EE]/90">{f.recommendation}</p>
+          <p className="text-xs text-[#F4F6FA]/90">{f.recommendation}</p>
         </div>
       </div>
     );
@@ -276,15 +276,15 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
           </Badge>
           <ConfidenceBadge confidence="high" />
         </div>
-        <h3 data-testid="inspector-title" className="text-sm font-semibold text-[#E6E8EE]">
+        <h3 data-testid="inspector-title" className="text-sm font-semibold text-[#F4F6FA]">
           {gap.channel} · EventRecordID {gap.startRecordId} → {gap.endRecordId}
         </h3>
       </div>
 
       <SourcesSection sources={["EVTX"]} />
 
-      <div className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-3">
-        <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+      <div className="rounded-[10px] border border-white/[0.09] bg-[#050608] p-3">
+        <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8B94A7]">
           Gap Window (UTC)
         </div>
         <div className="flex flex-col gap-1">
@@ -293,7 +293,7 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
         </div>
       </div>
 
-      <p className="text-xs leading-relaxed text-[#E6E8EE]/90">{gap.note}</p>
+      <p className="text-xs leading-relaxed text-[#F4F6FA]/90">{gap.note}</p>
     </div>
   );
 }
@@ -301,7 +301,7 @@ function InspectorContent({ target }: { target: InspectorTarget }) {
 function SourcesSection({ sources }: { sources: ArtifactSource[] }) {
   return (
     <div>
-      <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+      <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8B94A7]">
         Source Artifacts
       </div>
       <div data-testid="inspector-sources" className="flex flex-wrap gap-1.5">
@@ -318,14 +318,14 @@ function MetadataTable({ metadata }: { metadata: Record<string, string | number 
   if (entries.length === 0) return null;
   return (
     <div>
-      <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8A91A3]">
+      <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8B94A7]">
         Artifact Attributes
       </div>
-      <div className="divide-y divide-[#1E2330] rounded-[10px] border border-[#1E2330] bg-[#0B0D12]">
+      <div className="divide-y divide-white/[0.08] rounded-[10px] border border-white/[0.09] bg-[#050608]">
         {entries.map(([key, value]) => (
           <div key={key} className="flex items-start justify-between gap-2 px-3 py-2 text-xs">
-            <span className="shrink-0 text-[#8A91A3]">{key}</span>
-            <span className="break-words text-right font-forensic text-[11px] text-[#E6E8EE]">
+            <span className="shrink-0 text-[#8B94A7]">{key}</span>
+            <span className="break-words text-right font-forensic text-[11px] text-[#F4F6FA]">
               {String(value)}
             </span>
           </div>

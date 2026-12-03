@@ -8,6 +8,7 @@ import type {
   Finding,
   GraphData,
   IngestProgressEvent,
+  LocalSystemDisk,
   LogIntegrityData,
   ReportData,
   Rule,
@@ -141,6 +142,10 @@ export class HttpClient implements TraceGraphClient {
 
   async getIngestJob(jobId: string): Promise<IngestProgressEvent> {
     return this.request<IngestProgressEvent>(`/api/jobs/${encodeURIComponent(jobId)}`);
+  }
+
+  async listSystemDisks(): Promise<LocalSystemDisk[]> {
+    return this.request<LocalSystemDisk[]>("/api/system/disks");
   }
 
   async subscribeIngestJob(

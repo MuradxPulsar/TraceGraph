@@ -113,9 +113,13 @@ export const useTraceStore = create<TraceState>((set, get) => ({
   inspectorTarget: null,
 
   initialize: async () => {
-    if (get().initialized || get().loading) return;
+    if ((get().initialized && get().engineStatus !== "error") || get().loading) return;
     set({ loading: true, error: null });
     try {
+      const mode = get().dataMode;
+      if (mode === "real") {
+        await apiClient.checkHealth();
+      }
       const [cases, rules, settings] = await Promise.all([
         apiClient.listCases(),
         apiClient.getRules(),
@@ -126,6 +130,7 @@ export const useTraceStore = create<TraceState>((set, get) => ({
         set({
           initialized: true,
           loading: false,
+          engineStatus: mode === "real" ? "connected" : "mock",
           cases,
           rules,
           settings,
@@ -148,6 +153,7 @@ export const useTraceStore = create<TraceState>((set, get) => ({
       set({
         initialized: true,
         loading: false,
+        engineStatus: mode === "real" ? "connected" : "mock",
         cases,
         rules,
         settings,
@@ -159,7 +165,7 @@ export const useTraceStore = create<TraceState>((set, get) => ({
       set({
         loading: false,
         engineStatus: get().dataMode === "real" ? "error" : "mock",
-        error: err instanceof Error ? err.message : "Failed to initialize TraceGraph data",
+        error: err instanceof Error ? err.message : "Failed to initialize TraceGraph engine",
       });
     }
   },

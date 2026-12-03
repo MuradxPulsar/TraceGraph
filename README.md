@@ -1,9 +1,10 @@
-# TraceGraph: Anti-Forensic Timeline Correlation & Ghost Node Reconstruction Workstation
+# TraceGraph by CaspCore — Anti-Forensic Timeline Correlation & Ghost Node Reconstruction Workstation
 
 <p align="left">
+  <strong>Division:</strong> CaspCore Cybersecurity Division &nbsp;·&nbsp;
   <strong>Author:</strong> Murad Seferov (<a href="https://github.com/MuradxPulsar">@MuradxPulsar</a>) &nbsp;·&nbsp;
   <strong>License:</strong> Apache-2.0 + <a href="NOTICE">NOTICE</a> &nbsp;·&nbsp;
-  <strong>Version:</strong> 0.1.0 (MS Edition) &nbsp;·&nbsp;
+  <strong>Version:</strong> 0.1.0 &nbsp;·&nbsp;
   <strong>Academic Deck:</strong> <a href="docs/TraceGraph_Presentation.pptx">25-Slide Presentation (PPTX)</a>
 </p>
 
@@ -132,20 +133,18 @@ In accordance with forensic reporting standards, TraceGraph explicitly discloses
 
 ## 7. Reproduction & Local Installation
 
-### Option A — Instant Demo Mode (Deterministic Seeded Case, ~1 Minute)
-Requires **Node.js 20+**. Explores all 10 screens using the seeded `WIN-LAB01` case with zero Python or Rust setup:
+Requires **Node.js 20+**, **Python 3.11+** (recommended via [`uv`](https://docs.astral.sh/uv/)), and **Rust** (optional, only for native Tauri `.exe` builds).
 
-```bash
+### Option A — One-Command Local Launch (Windows PowerShell)
+Automatically provisions the isolated Python Dissect engine + frontend and opens **TraceGraph by CaspCore** directly in real forensic mode (`http://127.0.0.1:1420`):
+
+```powershell
 git clone https://github.com/MuradxPulsar/TraceGraph.git
 cd TraceGraph
-npm install
-npm run dev
+.\scripts\start-tracegraph.ps1
 ```
-Open `http://127.0.0.1:1420` in your browser.
 
-### Option B — Full Forensic Engine (Dissect + SQLite + Tauri Desktop)
-Requires **Node.js 20+**, **Python 3.11+** (recommended via [`uv`](https://docs.astral.sh/uv/)), and **Rust** (for native Tauri builds).
-
+### Option B — Full Desktop Application (Standalone PyInstaller Sidecar + Tauri)
 ```powershell
 # 1. Install frontend packages
 npm install
@@ -160,11 +159,11 @@ npm run lint
 npm test
 .\engine\.venv\Scripts\python.exe -m pytest engine\tests -v
 
-# 4. Build standalone PyInstaller sidecar & launch Tauri workstation
+# 4. Build standalone PyInstaller sidecar & launch Tauri desktop app
 .\engine\.venv\Scripts\python.exe engine\build_sidecar.py
 npm run tauri dev
 ```
-In the desktop application, open **Settings → Real data**, create a case, and point **Evidence Wizard** to any read-only Windows `VHD`, `E01`, or `raw` lab image.
+Upon launch, open **Evidence Wizard** to inspect your host disk (**Your System**, read-only) or attach any offline Windows `VHD`, `VHDX`, `E01`, or `RAW` forensic disk image for complete `$MFT`, `$UsnJrnl:$J`, `Prefetch`, and `EVTX` anti-forensics correlation.
 
 ---
 

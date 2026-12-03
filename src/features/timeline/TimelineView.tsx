@@ -339,24 +339,23 @@ export function TimelineView() {
   const tamperBands = activeCase?.isDemo ? DEFAULT_TAMPER_BANDS : [];
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-1 flex items-center gap-2">
-            <Badge variant="accent">Screen 3</Badge>
-            <span className="font-forensic text-xs text-[#8A91A3]">
-              {activeCase?.hostName ?? "WIN-LAB01"} · {filteredIndexed.length} / {timeline.length}{" "}
+            <span className="font-forensic text-xs text-[#8B94A7]">
+              {activeCase?.hostName ?? "—"} · {filteredIndexed.length} / {timeline.length}{" "}
               events · UTC
             </span>
           </div>
           <h2
             data-testid="screen-heading"
-            className="text-xl font-semibold tracking-tight text-[#E6E8EE]"
+            className="text-xl font-semibold tracking-tight text-[#F4F6FA]"
           >
             Correlated Forensic Timeline
           </h2>
-          <p className="mt-1 text-sm text-[#8A91A3]">
+          <p className="mt-1 text-sm text-[#8B94A7]">
             Scroll or drag to zoom and pan across artifact lanes. Red tamper bands mark
             anti-forensic disruptions; SRUM network usage renders strictly as hourly UTC windows.
           </p>
@@ -403,21 +402,21 @@ export function TimelineView() {
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#1E2330] bg-[#12151C] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.09] bg-[#0B0E14] p-3">
         <div className="relative min-w-[210px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A91A3]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8B94A7]" />
           <input
             type="search"
             data-testid="timeline-search-input"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter events by process, path, MITRE ID, or description..."
-            className="h-8 w-full rounded-[8px] border border-[#1E2330] bg-[#0B0D12] pl-9 pr-3 text-xs text-[#E6E8EE] placeholder:text-[#8A91A3] focus:border-[#7C5CFF] focus:outline-none"
+            className="h-8 w-full rounded-[8px] border border-white/[0.09] bg-[#050608] pl-9 pr-3 text-xs text-[#F4F6FA] placeholder:text-[#8B94A7] focus:border-[#2388F5] focus:outline-none"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <Filter className="mr-1 h-3.5 w-3.5 text-[#8A91A3]" />
+          <Filter className="mr-1 h-3.5 w-3.5 text-[#8B94A7]" />
           <button
             type="button"
             data-testid="timeline-toggle-benign-btn"
@@ -425,8 +424,8 @@ export function TimelineView() {
             className={cn(
               "rounded-[8px] border px-2.5 py-1 text-xs transition-colors duration-150",
               showBenign
-                ? "border-[#7C5CFF]/60 bg-[#7C5CFF]/15 text-[#E6E8EE]"
-                : "border-[#1E2330] bg-[#0B0D12] text-[#8A91A3]",
+                ? "border-[#2388F5]/60 bg-[#2388F5]/15 text-[#F4F6FA]"
+                : "border-white/[0.09] bg-[#050608] text-[#8B94A7]",
             )}
           >
             Benign Baseline ({benignCount})
@@ -439,8 +438,8 @@ export function TimelineView() {
             className={cn(
               "rounded-[8px] border px-2.5 py-1 text-xs transition-colors duration-150",
               tamperOnly
-                ? "border-[#FF4D5E]/60 bg-[#FF4D5E]/15 text-[#FF4D5E]"
-                : "border-[#1E2330] bg-[#0B0D12] text-[#8A91A3]",
+                ? "border-[#F59E0B]/60 bg-[#F59E0B]/15 text-[#F59E0B]"
+                : "border-white/[0.09] bg-[#050608] text-[#8B94A7]",
             )}
           >
             Tamper &amp; Inference Only
@@ -451,7 +450,7 @@ export function TimelineView() {
             data-testid="timeline-lane-select"
             value={laneFilter}
             onChange={(e) => setLaneFilter(e.target.value as ArtifactSource | "ALL")}
-            className="h-7 rounded-[8px] border border-[#1E2330] bg-[#0B0D12] px-2 text-xs text-[#E6E8EE] focus:border-[#7C5CFF] focus:outline-none"
+            className="h-7 rounded-[8px] border border-white/[0.09] bg-[#050608] px-2 text-xs text-[#F4F6FA] focus:border-[#2388F5] focus:outline-none"
           >
             <option value="ALL">All Artifact Lanes</option>
             {TIMELINE_LANES.map((lane) => (
@@ -465,34 +464,34 @@ export function TimelineView() {
 
       {/* D3 Multi-Lane Timeline Canvas */}
       <Card className="overflow-hidden">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-[#1E2330] py-3">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-white/[0.09] py-3">
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-[#E6E8EE]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#35C7E8]" />
+            <span className="inline-flex items-center gap-1.5 text-[#F4F6FA]">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#3B9EFF]" />
               Fact Event
             </span>
-            <span className="inline-flex items-center gap-1.5 text-[#FF4D5E]">
-              <span className="h-2.5 w-2.5 rotate-45 border border-dashed border-[#FF4D5E] bg-[#FF4D5E]/30" />
+            <span className="inline-flex items-center gap-1.5 text-[#F59E0B]">
+              <span className="h-2.5 w-2.5 rotate-45 border border-dashed border-[#F59E0B] bg-[#F59E0B]/30" />
               Inference / Tamper
             </span>
-            <span className="inline-flex items-center gap-1.5 text-[#35C7E8]">
-              <span className="h-2.5 w-5 rounded-sm border border-[#35C7E8]/60 bg-[#35C7E8]/20" />
+            <span className="inline-flex items-center gap-1.5 text-[#3B9EFF]">
+              <span className="h-2.5 w-5 rounded-sm border border-[#3B9EFF]/60 bg-[#3B9EFF]/20" />
               SRUM Hourly Window
             </span>
-            <span className="inline-flex items-center gap-1.5 text-[#FFB020]">
+            <span className="inline-flex items-center gap-1.5 text-[#F59E0B]">
               <AlertTriangle className="h-3 w-3" />
               Amcache/ShimCache = presence evidence, not proof of execution
             </span>
           </div>
           <span
             data-testid="timeline-zoom-level"
-            className="font-forensic text-[11px] text-[#8A91A3]"
+            className="font-forensic text-[11px] text-[#8B94A7]"
           >
             Zoom: {zoomTransform.k.toFixed(1)}× · UTC
           </span>
         </CardHeader>
 
-        <div ref={containerRef} className="relative w-full overflow-hidden bg-[#0B0D12]">
+        <div ref={containerRef} className="relative w-full overflow-hidden bg-[#050608]">
           <canvas
             ref={densityCanvasRef}
             data-testid="timeline-density-canvas"
@@ -526,20 +525,20 @@ export function TimelineView() {
                       y={0}
                       width={LEFT_LABEL_WIDTH}
                       height={LANE_HEIGHT}
-                      fill={idx % 2 === 0 ? "#0E1118" : "#0B0D12"}
+                      fill={idx % 2 === 0 ? "#0E1118" : "#050608"}
                     />
                     <line
                       x1={0}
                       x2={chartWidth}
                       y1={LANE_HEIGHT}
                       y2={LANE_HEIGHT}
-                      stroke="#1E2330"
+                      stroke="#1C2230"
                       strokeWidth={1}
                     />
                     <text
                       x={12}
                       y={isPresence ? 19 : 25}
-                      fill={lane === "Correlated" ? "#FF4D5E" : "#E6E8EE"}
+                      fill={lane === "Correlated" ? "#F59E0B" : "#F4F6FA"}
                       fontSize={12}
                       fontFamily="JetBrains Mono, monospace"
                       fontWeight={600}
@@ -547,12 +546,12 @@ export function TimelineView() {
                       {lane}
                     </text>
                     {isPresence && (
-                      <text x={12} y={33} fill="#FFB020" fontSize={9}>
+                      <text x={12} y={33} fill="#F59E0B" fontSize={9}>
                         presence only
                       </text>
                     )}
                     {lane === "SRUM" && (
-                      <text x={12} y={37} fill="#35C7E8" fontSize={9}>
+                      <text x={12} y={37} fill="#3B9EFF" fontSize={9}>
                         hourly window
                       </text>
                     )}
@@ -564,7 +563,7 @@ export function TimelineView() {
                 x2={LEFT_LABEL_WIDTH}
                 y1={0}
                 y2={SVG_HEIGHT}
-                stroke="#1E2330"
+                stroke="#1C2230"
               />
             </g>
 
@@ -578,14 +577,14 @@ export function TimelineView() {
                     x2={0}
                     y1={TOP_MARGIN}
                     y2={SVG_HEIGHT - BOTTOM_MARGIN}
-                    stroke="#1E2330"
+                    stroke="#1C2230"
                     strokeDasharray="2,3"
                   />
                   <text
                     x={0}
                     y={SVG_HEIGHT - 8}
                     textAnchor="middle"
-                    fill="#8A91A3"
+                    fill="#8B94A7"
                     fontSize={10}
                     fontFamily="JetBrains Mono, monospace"
                   >
@@ -606,14 +605,14 @@ export function TimelineView() {
                       y={TOP_MARGIN}
                       width={width}
                       height={TIMELINE_LANES.length * LANE_HEIGHT}
-                      fill="rgba(255, 77, 94, 0.12)"
-                      stroke="rgba(255, 77, 94, 0.45)"
+                      fill="rgba(245, 158, 11, 0.12)"
+                      stroke="rgba(245, 158, 11, 0.45)"
                       strokeDasharray="4,3"
                     />
                     <text
                       x={x0 + 4}
                       y={20}
-                      fill="#FF4D5E"
+                      fill="#F59E0B"
                       fontSize={10}
                       fontFamily="JetBrains Mono, monospace"
                       fontWeight={600}
@@ -650,14 +649,14 @@ export function TimelineView() {
                       fill={
                         isHighOutbound ? "rgba(53, 199, 232, 0.35)" : "rgba(53, 199, 232, 0.14)"
                       }
-                      stroke={isSelected ? "#7C5CFF" : isHighOutbound ? "#35C7E8" : "#35C7E8/40"}
+                      stroke={isSelected ? "#2388F5" : isHighOutbound ? "#3B9EFF" : "#3B9EFF/40"}
                       strokeWidth={isSelected ? 2 : 1}
                     />
                     {isHighOutbound && barWidth > 55 && (
                       <text
                         x={x0 + 6}
                         y={y + 17}
-                        fill="#E6E8EE"
+                        fill="#F4F6FA"
                         fontSize={9}
                         fontFamily="JetBrains Mono, monospace"
                       >
@@ -690,16 +689,16 @@ export function TimelineView() {
                       {isInference ? (
                         <polygon
                           points="0,-9 9,0 0,9 -9,0"
-                          fill="rgba(255, 77, 94, 0.25)"
-                          stroke={isSelected ? "#7C5CFF" : "#FF4D5E"}
+                          fill="rgba(245, 158, 11, 0.25)"
+                          stroke={isSelected ? "#2388F5" : "#F59E0B"}
                           strokeWidth={isSelected ? 2.5 : 1.75}
                           strokeDasharray="3,2"
                         />
                       ) : (
                         <circle
                           r={6.5}
-                          fill="#FF4D5E"
-                          stroke={isSelected ? "#7C5CFF" : "#0B0D12"}
+                          fill="#F59E0B"
+                          stroke={isSelected ? "#2388F5" : "#050608"}
                           strokeWidth={isSelected ? 2.5 : 1.5}
                         />
                       )}
@@ -715,9 +714,9 @@ export function TimelineView() {
                     cy={y}
                     r={ev.isBenign ? 3 : 5}
                     fill={
-                      isSelected ? "#7C5CFF" : ev.isBenign ? "rgba(138, 145, 163, 0.42)" : "#35C7E8"
+                      isSelected ? "#2388F5" : ev.isBenign ? "rgba(138, 145, 163, 0.42)" : "#3B9EFF"
                     }
-                    stroke={isSelected ? "#E6E8EE" : "none"}
+                    stroke={isSelected ? "#F4F6FA" : "none"}
                     strokeWidth={isSelected ? 1.5 : 0}
                     className="cursor-pointer"
                     onMouseDown={(e) => e.stopPropagation()}
@@ -741,7 +740,7 @@ export function TimelineView() {
                 : ""}
               )
             </span>
-            <span className="font-forensic text-xs font-normal text-[#8A91A3]">
+            <span className="font-forensic text-xs font-normal text-[#8B94A7]">
               Showing {feedEvents.length} prioritized entries · Click any row to inspect
             </span>
           </CardTitle>
@@ -751,7 +750,7 @@ export function TimelineView() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="max-h-72 divide-y divide-[#1E2330] overflow-y-auto rounded-[10px] border border-[#1E2330] bg-[#0B0D12]">
+          <div className="max-h-72 divide-y divide-white/[0.08] overflow-y-auto rounded-[10px] border border-white/[0.09] bg-[#050608]">
             {feedEvents.map((ev) => {
               const isSelected = selectedEventId === ev.id;
               const isSrum = ev.granularity === "hourly" || ev.lane === "SRUM";
@@ -765,21 +764,21 @@ export function TimelineView() {
                   className={cn(
                     "flex w-full flex-col gap-1.5 px-4 py-2.5 text-left transition-colors duration-150",
                     isSelected
-                      ? "bg-[#7C5CFF]/15"
+                      ? "bg-[#2388F5]/15"
                       : ev.isTamper || ev.kind === "inference"
-                        ? "bg-[#FF4D5E]/5 hover:bg-[#FF4D5E]/10"
-                        : "hover:bg-[#171B24]",
+                        ? "bg-[#F59E0B]/5 hover:bg-[#F59E0B]/10"
+                        : "hover:bg-[#111621]",
                   )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {ev.isTamper && <ShieldAlert className="h-3.5 w-3.5 text-[#FF4D5E]" />}
+                      {ev.isTamper && <ShieldAlert className="h-3.5 w-3.5 text-[#F59E0B]" />}
                       <Badge variant={ev.isTamper ? "tamper" : "neutral"}>{ev.lane}</Badge>
                       <InferenceBadge kind={ev.kind} />
                       <ConfidenceBadge confidence={ev.confidence} />
                       {isPresence && <Badge variant="amber">{PRESENCE_EVIDENCE_NOTE}</Badge>}
                       {ev.mitreId && (
-                        <span className="font-forensic text-[11px] text-[#35C7E8]">
+                        <span className="font-forensic text-[11px] text-[#3B9EFF]">
                           {ev.mitreId}
                         </span>
                       )}
@@ -793,7 +792,7 @@ export function TimelineView() {
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-[#E6E8EE]">{ev.title}</span>
+                    <span className="text-xs font-medium text-[#F4F6FA]">{ev.title}</span>
                     <div className="flex flex-wrap gap-1">
                       {ev.sources.map((src) => (
                         <ArtifactSourcePill key={src} source={src} />
@@ -801,7 +800,7 @@ export function TimelineView() {
                     </div>
                   </div>
 
-                  <p className="text-xs text-[#8A91A3]">
+                  <p className="text-xs text-[#8B94A7]">
                     {ev.summary}
                     {isSrum && ev.srumBytesOutbound !== undefined
                       ? ` (${formatBytes(ev.srumBytesOutbound)} outbound)`

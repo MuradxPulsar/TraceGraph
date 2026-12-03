@@ -18,7 +18,6 @@ export function App() {
   const activeScreen = useTraceStore((s) => s.activeScreen);
   const error = useTraceStore((s) => s.error);
   const clearError = useTraceStore((s) => s.clearError);
-  const setDataMode = useTraceStore((s) => s.setDataMode);
 
   useEffect(() => {
     void initialize();
@@ -55,12 +54,12 @@ export function App() {
         <div
           role="alert"
           data-testid="global-error-banner"
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#FF4D5E]/50 bg-[#FF4D5E]/10 px-4 py-3 text-xs text-[#FF4D5E]"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#F59E0B]/50 bg-[#F59E0B]/10 px-4 py-3 text-xs text-[#F59E0B]"
         >
           <span>{error}</span>
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={() => void setDataMode("demo")}>
-              Switch to Demo Data
+            <Button size="sm" variant="secondary" onClick={() => void initialize()}>
+              Retry Connection
             </Button>
             <Button size="sm" variant="ghost" onClick={clearError}>
               Dismiss

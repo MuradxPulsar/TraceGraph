@@ -16,8 +16,10 @@ test("Full 10-screen TraceGraph smoke test at 1280x720 with interactive verifica
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
 
-  // 1. Case Manager & MS Logo
-  await expect(page.getByTestId("app-logo-ms")).toBeVisible();
+  // 1. Case Manager & CaspCore Brand Mark
+  await expect(page.getByTestId("app-logo-caspcore")).toBeVisible();
+  await expect(page.getByTestId("topbar-brand")).toContainText("TraceGraph");
+  await expect(page.getByTestId("topbar-brand")).toContainText("by CaspCore");
   await expect(page.getByTestId("screen-heading")).toContainText("Case Manager");
   await expect(page.getByTestId("topbar-case-name")).toContainText(
     "LAB-01 Credential Dump & Log Wipe",

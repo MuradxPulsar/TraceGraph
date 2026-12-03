@@ -91,18 +91,17 @@ export function CaseManagerView() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-1 flex items-center gap-2">
-            <Badge variant="accent">Screen 1</Badge>
-            <span className="font-forensic text-xs text-[#8A91A3]">
+            <span className="font-forensic text-xs text-[#8B94A7]">
               {cases.length} {cases.length === 1 ? "case" : "cases"} in workspace
             </span>
           </div>
           <h2
             data-testid="screen-heading"
-            className="text-xl font-semibold tracking-tight text-[#E6E8EE]"
+            className="text-xl font-semibold tracking-tight text-[#F4F6FA]"
           >
             Case Manager
           </h2>
-          <p className="mt-1 text-sm text-[#8A91A3]">
+          <p className="mt-1 text-sm text-[#8B94A7]">
             Select an investigation workspace, inspect integrity status, or initialize a new triage
             case.
           </p>
@@ -119,65 +118,65 @@ export function CaseManagerView() {
             <DialogHeader>
               <DialogTitle>Create Forensic Case</DialogTitle>
               <DialogDescription>
-                Initialize a dark-room triage workspace. Evidence can be attached immediately in the
+                Create an isolated forensic investigation workspace. Evidence can be attached immediately in the
                 Evidence Wizard.
               </DialogDescription>
             </DialogHeader>
 
             <form onSubmit={(e) => void handleCreateCase(e)} className="mt-4 flex flex-col gap-3">
               <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-[#E6E8EE]">Case Name *</span>
+                <span className="font-medium text-[#F4F6FA]">Case Name *</span>
                 <input
                   required
                   data-testid="new-case-name-input"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g., FIN-02 Lateral Movement Triage"
-                  className="rounded-[8px] border border-[#1E2330] bg-[#0B0D12] px-3 py-2 text-sm text-[#E6E8EE] placeholder:text-[#8A91A3]/60 focus:border-[#7C5CFF] focus:outline-none"
+                  className="rounded-[8px] border border-white/[0.09] bg-[#050608] px-3 py-2 text-sm text-[#F4F6FA] placeholder:text-[#8B94A7]/60 focus:border-[#2388F5] focus:outline-none"
                 />
               </label>
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1 text-xs">
-                  <span className="font-medium text-[#E6E8EE]">Target Hostname</span>
+                  <span className="font-medium text-[#F4F6FA]">Target Hostname</span>
                   <input
                     data-testid="new-case-host-input"
                     value={hostName}
                     onChange={(e) => setHostName(e.target.value)}
                     placeholder="WIN-TRIAGE01"
-                    className="rounded-[8px] border border-[#1E2330] bg-[#0B0D12] px-3 py-2 font-forensic text-xs text-[#E6E8EE] placeholder:text-[#8A91A3]/60 focus:border-[#7C5CFF] focus:outline-none"
+                    className="rounded-[8px] border border-white/[0.09] bg-[#050608] px-3 py-2 font-forensic text-xs text-[#F4F6FA] placeholder:text-[#8B94A7]/60 focus:border-[#2388F5] focus:outline-none"
                   />
                 </label>
 
                 <label className="flex flex-col gap-1 text-xs">
-                  <span className="font-medium text-[#E6E8EE]">Examiner</span>
+                  <span className="font-medium text-[#F4F6FA]">Examiner</span>
                   <input
                     data-testid="new-case-examiner-input"
                     value={examiner}
                     onChange={(e) => setExaminer(e.target.value)}
-                    className="rounded-[8px] border border-[#1E2330] bg-[#0B0D12] px-3 py-2 text-xs text-[#E6E8EE] focus:border-[#7C5CFF] focus:outline-none"
+                    className="rounded-[8px] border border-white/[0.09] bg-[#050608] px-3 py-2 text-xs text-[#F4F6FA] focus:border-[#2388F5] focus:outline-none"
                   />
                 </label>
               </div>
 
               <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-[#E6E8EE]">Operating System</span>
+                <span className="font-medium text-[#F4F6FA]">Operating System</span>
                 <input
                   value={osVersion}
                   onChange={(e) => setOsVersion(e.target.value)}
-                  className="rounded-[8px] border border-[#1E2330] bg-[#0B0D12] px-3 py-2 text-xs text-[#E6E8EE] focus:border-[#7C5CFF] focus:outline-none"
+                  className="rounded-[8px] border border-white/[0.09] bg-[#050608] px-3 py-2 text-xs text-[#F4F6FA] focus:border-[#2388F5] focus:outline-none"
                 />
               </label>
 
               <label className="flex flex-col gap-1 text-xs">
-                <span className="font-medium text-[#E6E8EE]">Case Notes</span>
+                <span className="font-medium text-[#F4F6FA]">Case Notes</span>
                 <textarea
                   rows={2}
                   data-testid="new-case-summary-input"
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   placeholder="Optional scope or acquisition context..."
-                  className="rounded-[8px] border border-[#1E2330] bg-[#0B0D12] px-3 py-2 text-xs text-[#E6E8EE] placeholder:text-[#8A91A3]/60 focus:border-[#7C5CFF] focus:outline-none"
+                  className="rounded-[8px] border border-white/[0.09] bg-[#050608] px-3 py-2 text-xs text-[#F4F6FA] placeholder:text-[#8B94A7]/60 focus:border-[#2388F5] focus:outline-none"
                 />
               </label>
 
@@ -200,16 +199,16 @@ export function CaseManagerView() {
       </div>
 
       {/* Search + Integrity Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#1E2330] bg-[#12151C] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.09] bg-[#0B0E14] p-3">
         <div className="relative min-w-[240px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A91A3]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8B94A7]" />
           <input
             type="search"
             data-testid="case-search-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search cases by name, host, SHA-256, or examiner..."
-            className="h-9 w-full rounded-[8px] border border-[#1E2330] bg-[#0B0D12] pl-9 pr-3 text-xs text-[#E6E8EE] placeholder:text-[#8A91A3] focus:border-[#7C5CFF] focus:outline-none"
+            className="h-9 w-full rounded-[8px] border border-white/[0.09] bg-[#050608] pl-9 pr-3 text-xs text-[#F4F6FA] placeholder:text-[#8B94A7] focus:border-[#2388F5] focus:outline-none"
           />
         </div>
 
@@ -229,8 +228,8 @@ export function CaseManagerView() {
               className={cn(
                 "rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-colors duration-150",
                 statusFilter === f.id
-                  ? "border-[#7C5CFF]/60 bg-[#7C5CFF]/15 text-[#E6E8EE]"
-                  : "border-[#1E2330] bg-[#0B0D12] text-[#8A91A3] hover:text-[#E6E8EE]",
+                  ? "border-[#2388F5]/60 bg-[#2388F5]/15 text-[#F4F6FA]"
+                  : "border-white/[0.09] bg-[#050608] text-[#8B94A7] hover:text-[#F4F6FA]",
               )}
             >
               {f.label}
@@ -243,9 +242,9 @@ export function CaseManagerView() {
       {filteredCases.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-            <Briefcase className="h-6 w-6 text-[#8A91A3]" />
-            <p className="text-sm font-medium text-[#E6E8EE]">No matching cases</p>
-            <p className="text-xs text-[#8A91A3]">
+            <Briefcase className="h-6 w-6 text-[#8B94A7]" />
+            <p className="text-sm font-medium text-[#F4F6FA]">No matching cases</p>
+            <p className="text-xs text-[#8B94A7]">
               Adjust your search filter or create a new case.
             </p>
           </CardContent>
@@ -262,8 +261,8 @@ export function CaseManagerView() {
                 className={cn(
                   "flex flex-col justify-between transition-all duration-150",
                   isActive
-                    ? "border-[#7C5CFF]/70 shadow-[0_0_18px_rgba(124,92,255,0.2)]"
-                    : "hover:border-[#2C3347] hover:bg-[#171B24]/60",
+                    ? "border-[#2388F5]/70"
+                    : "hover:border-[#2B3448] hover:bg-[#111621]/60",
                 )}
               >
                 <CardHeader>
@@ -288,7 +287,7 @@ export function CaseManagerView() {
                         </Badge>
                       )}
                     </div>
-                    <UtcTimestamp iso={c.updatedAt} className="text-[11px] text-[#8A91A3]" />
+                    <UtcTimestamp iso={c.updatedAt} className="text-[11px] text-[#8B94A7]" />
                   </div>
 
                   <CardTitle className="mt-2 text-base">{c.name}</CardTitle>
@@ -298,59 +297,59 @@ export function CaseManagerView() {
                 </CardHeader>
 
                 <CardContent className="flex flex-col gap-4">
-                  <div className="grid grid-cols-2 gap-2 rounded-[8px] border border-[#1E2330] bg-[#0B0D12] p-3 text-xs">
-                    <div className="flex items-center gap-1.5 text-[#8A91A3]">
-                      <Monitor className="h-3.5 w-3.5 text-[#35C7E8]" />
-                      <span className="font-forensic text-[#E6E8EE]">{c.hostName}</span>
+                  <div className="grid grid-cols-2 gap-2 rounded-[8px] border border-white/[0.09] bg-[#050608] p-3 text-xs">
+                    <div className="flex items-center gap-1.5 text-[#8B94A7]">
+                      <Monitor className="h-3.5 w-3.5 text-[#3B9EFF]" />
+                      <span className="font-forensic text-[#F4F6FA]">{c.hostName}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[#8A91A3]">
+                    <div className="flex items-center gap-1.5 text-[#8B94A7]">
                       <User className="h-3.5 w-3.5" />
                       <span className="truncate">{c.examiner}</span>
                     </div>
-                    <div className="col-span-2 truncate font-forensic text-[11px] text-[#8A91A3]">
+                    <div className="col-span-2 truncate font-forensic text-[11px] text-[#8B94A7]">
                       SHA-256: {truncateHash(c.evidenceHash, 14, 10)}
                     </div>
                   </div>
 
                   <div className="grid grid-cols-4 gap-2 text-center">
-                    <div className="rounded-md border border-[#1E2330] bg-[#0B0D12] py-1.5">
-                      <div className="font-forensic text-sm font-semibold text-[#E6E8EE]">
+                    <div className="rounded-md border border-white/[0.09] bg-[#050608] py-1.5">
+                      <div className="font-forensic text-sm font-semibold text-[#F4F6FA]">
                         {c.stats.totalEvents}
                       </div>
-                      <div className="text-[10px] text-[#8A91A3]">Events</div>
+                      <div className="text-[10px] text-[#8B94A7]">Events</div>
                     </div>
-                    <div className="rounded-md border border-[#1E2330] bg-[#0B0D12] py-1.5">
+                    <div className="rounded-md border border-white/[0.09] bg-[#050608] py-1.5">
                       <div
                         className={cn(
                           "font-forensic text-sm font-semibold",
-                          c.stats.ghostNodes > 0 ? "text-[#FF4D5E]" : "text-[#E6E8EE]",
+                          c.stats.ghostNodes > 0 ? "text-[#F59E0B]" : "text-[#F4F6FA]",
                         )}
                       >
                         {c.stats.ghostNodes}
                       </div>
-                      <div className="text-[10px] text-[#8A91A3]">Ghost Nodes</div>
+                      <div className="text-[10px] text-[#8B94A7]">Ghost Nodes</div>
                     </div>
-                    <div className="rounded-md border border-[#1E2330] bg-[#0B0D12] py-1.5">
+                    <div className="rounded-md border border-white/[0.09] bg-[#050608] py-1.5">
                       <div
                         className={cn(
                           "font-forensic text-sm font-semibold",
-                          c.stats.findingsCritical > 0 ? "text-[#FFB020]" : "text-[#E6E8EE]",
+                          c.stats.findingsCritical > 0 ? "text-[#F59E0B]" : "text-[#F4F6FA]",
                         )}
                       >
                         {c.stats.findingsCritical}
                       </div>
-                      <div className="text-[10px] text-[#8A91A3]">Findings</div>
+                      <div className="text-[10px] text-[#8B94A7]">Findings</div>
                     </div>
-                    <div className="rounded-md border border-[#1E2330] bg-[#0B0D12] py-1.5">
+                    <div className="rounded-md border border-white/[0.09] bg-[#050608] py-1.5">
                       <div
                         className={cn(
                           "font-forensic text-sm font-semibold",
-                          c.stats.logGaps > 0 ? "text-[#FF4D5E]" : "text-[#2ECC8F]",
+                          c.stats.logGaps > 0 ? "text-[#F59E0B]" : "text-[#00FFAA]",
                         )}
                       >
                         {c.stats.logGaps}
                       </div>
-                      <div className="text-[10px] text-[#8A91A3]">Log Gaps</div>
+                      <div className="text-[10px] text-[#8B94A7]">Log Gaps</div>
                     </div>
                   </div>
 

@@ -11,6 +11,7 @@ from tracegraph_engine.analyzer import correlate_and_store
 from tracegraph_engine.custody import append_custody_event, compute_sha256_readonly
 from tracegraph_engine.db import Database, utc_now_iso
 from tracegraph_engine.parsers import EvidenceOpenError, parse_forensic_image
+from tracegraph_engine.system_disks import parse_live_local_drive
 
 
 def _infer_image_type(path: Path) -> str:
@@ -151,48 +152,72 @@ class JobManager:
         state.evidence_id = evidence_id
 
         try:
-            self._emit(state, status="running", stage="hashing", progress=2, message=f"Hashing {path.name} (read-only)...")
+            is_live_dir = path.exists() and path.is_dir()
+            display_name = str(path) if is_live_dir else path.name
+            self._emit(state, status="running", stage="hashing", progress=2, message=f"Inspecting {display_name} (read-only)...")
             append_custody_event(
                 self.db,
                 case_id=state.case_id,
                 evidence_id=evidence_id,
                 who=state.examiner,
                 what="INGEST_STARTED",
-                details={"source_path": str(path)},
+                details={"source_path": str(path), "live_host_triage": is_live_dir},
             )
 
-            sha256, size_bytes = compute_sha256_readonly(
-                path,
-                progress_cb=lambda pct: self._emit(
-                    state,
-                    stage="hashing",
-                    progress=max(2, min(28, int(pct * 0.28))),
-                    message=f"Computing SHA-256 ({pct}%)...",
-                ),
-                cancel_check=lambda: state.cancelled,
-            )
-            state.sha256 = sha256
-            append_custody_event(
-                self.db,
-                case_id=state.case_id,
-                evidence_id=evidence_id,
-                who=state.examiner,
-                what="EVIDENCE_HASHED",
-                sha256=sha256,
-                details={"size_bytes": size_bytes, "filename": path.name},
-            )
+            if is_live_dir:
+                parsed, sha256, size_bytes = parse_live_local_drive(
+                    path,
+                    progress_cb=lambda stage, pct, msg: self._emit(
+                        state,
+                        stage=stage,
+                        progress=pct,
+                        message=msg,
+                    ),
+                    cancel_check=lambda: state.cancelled,
+                )
+                state.sha256 = sha256
+                append_custody_event(
+                    self.db,
+                    case_id=state.case_id,
+                    evidence_id=evidence_id,
+                    who=state.examiner,
+                    what="LIVE_HOST_TRIAGE_HASHED",
+                    sha256=sha256,
+                    details={"size_bytes": size_bytes, "mount_path": str(path)},
+                )
+            else:
+                sha256, size_bytes = compute_sha256_readonly(
+                    path,
+                    progress_cb=lambda pct: self._emit(
+                        state,
+                        stage="hashing",
+                        progress=max(2, min(28, int(pct * 0.28))),
+                        message=f"Computing SHA-256 ({pct}%)...",
+                    ),
+                    cancel_check=lambda: state.cancelled,
+                )
+                state.sha256 = sha256
+                append_custody_event(
+                    self.db,
+                    case_id=state.case_id,
+                    evidence_id=evidence_id,
+                    who=state.examiner,
+                    what="EVIDENCE_HASHED",
+                    sha256=sha256,
+                    details={"size_bytes": size_bytes, "filename": path.name},
+                )
 
-            parsed = parse_forensic_image(
-                path,
-                progress_cb=lambda stage, pct, msg: self._emit(
-                    state,
-                    stage=stage,
-                    progress=pct,
-                    message=msg,
-                ),
-                cancel_check=lambda: state.cancelled,
-                target_opener=self.target_opener,
-            )
+                parsed = parse_forensic_image(
+                    path,
+                    progress_cb=lambda stage, pct, msg: self._emit(
+                        state,
+                        stage=stage,
+                        progress=pct,
+                        message=msg,
+                    ),
+                    cancel_check=lambda: state.cancelled,
+                    target_opener=self.target_opener,
+                )
 
             if state.cancelled:
                 raise InterruptedError("Ingest cancelled")
@@ -210,7 +235,7 @@ class JobManager:
                     (
                         evidence_id,
                         state.case_id,
-                        path.name,
+                        path.name or str(path),
                         str(path),
                         size_bytes,
                         sha256,

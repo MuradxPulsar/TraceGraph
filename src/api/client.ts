@@ -11,6 +11,7 @@ import type {
   Finding,
   GraphData,
   IngestProgressEvent,
+  LocalSystemDisk,
   LogIntegrityData,
   ReportData,
   Rule,
@@ -57,6 +58,7 @@ export interface TraceGraphClient {
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   resetDemo(): Promise<Case[]>;
   checkHealth(): Promise<{ status: string; version?: string }>;
+  listSystemDisks(): Promise<LocalSystemDisk[]>;
   startIngestJob(caseId: string, imagePath: string, examiner?: string): Promise<{ jobId: string }>;
   subscribeIngestJob(
     jobId: string,
@@ -78,7 +80,7 @@ async function resolveTauriEngineConfig(): Promise<EngineConnectionConfig> {
   const baseUrl = import.meta.env.VITE_ENGINE_URL as string | undefined;
   if (!baseUrl) {
     throw new EngineUnavailableError(
-      "Real Data Engine requires the Tauri desktop app (or VITE_ENGINE_URL). Switch to Demo data to inspect WIN-LAB01.",
+      "Local forensic engine is offline. Launch TraceGraph via the desktop application or start the Dissect sidecar service.",
     );
   }
   const token = (import.meta.env.VITE_ENGINE_TOKEN as string | undefined) ?? "";
@@ -99,7 +101,7 @@ let httpClientInstance = new HttpClient({
   resolveConfig: resolveTauriEngineConfig,
   restartEngine: restartTauriEngine,
 });
-let currentMode: DataMode = "demo";
+let currentMode: DataMode = import.meta.env.MODE === "test" ? "demo" : "real";
 
 export function getApiMode(): DataMode {
   return currentMode;
@@ -149,6 +151,7 @@ export const apiClient: TraceGraphClient = {
   updateSettings: (patch) => activeClient().updateSettings(patch),
   resetDemo: () => activeClient().resetDemo(),
   checkHealth: () => activeClient().checkHealth(),
+  listSystemDisks: () => activeClient().listSystemDisks(),
   startIngestJob: (caseId, imagePath, examiner) =>
     activeClient().startIngestJob(caseId, imagePath, examiner),
   subscribeIngestJob: (jobId, onProgress, signal) =>

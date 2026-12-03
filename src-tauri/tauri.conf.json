@@ -12,13 +12,13 @@
   "app": {
     "windows": [
       {
-        "title": "TraceGraph — Forensic Anti-Tampering & Reconstruction",
+        "title": "TraceGraph by CaspCore",
         "width": 1280,
         "height": 720,
         "minWidth": 1280,
         "minHeight": 720,
         "resizable": true,
-        "backgroundColor": "#0B0D12"
+        "backgroundColor": "#050608"
       }
     ],
     "security": {

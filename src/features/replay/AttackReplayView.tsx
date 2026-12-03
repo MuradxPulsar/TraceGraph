@@ -72,22 +72,21 @@ export function AttackReplayView() {
     currentStep !== null && currentStep.sources.length === 1 && currentStep.sources[0] === "SRUM";
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-5">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-1 flex items-center gap-2">
-            <Badge variant="accent">Screen 7</Badge>
-            <span className="font-forensic text-xs text-[#8A91A3]">
-              {activeCase?.hostName ?? "WIN-LAB01"} · {replaySteps.length} sequence steps
+            <span className="font-forensic text-xs text-[#8B94A7]">
+              {activeCase?.hostName ?? "—"} · {replaySteps.length} sequence steps
             </span>
           </div>
           <h2
             data-testid="screen-heading"
-            className="text-xl font-semibold tracking-tight text-[#E6E8EE]"
+            className="text-xl font-semibold tracking-tight text-[#F4F6FA]"
           >
             Attack Replay
           </h2>
-          <p className="mt-1 text-sm text-[#8A91A3]">
+          <p className="mt-1 text-sm text-[#8B94A7]">
             Step through or scrub the reconstructed intrusion chain directly on the Ghost Graph.
           </p>
         </div>
@@ -95,7 +94,7 @@ export function AttackReplayView() {
 
       {replaySteps.length === 0 ? (
         <Card>
-          <CardContent className="py-10 text-center text-sm text-[#8A91A3]">
+          <CardContent className="py-10 text-center text-sm text-[#8B94A7]">
             No attack sequence detected for {activeCase?.name ?? "this case"}.
           </CardContent>
         </Card>
@@ -172,7 +171,7 @@ export function AttackReplayView() {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="mr-1 text-xs text-[#8A91A3]">Speed:</span>
+                  <span className="mr-1 text-xs text-[#8B94A7]">Speed:</span>
                   {([0.5, 1, 2] as const).map((s) => (
                     <button
                       key={s}
@@ -182,8 +181,8 @@ export function AttackReplayView() {
                       className={cn(
                         "rounded-[8px] border px-2 py-1 font-forensic text-xs transition-colors duration-150",
                         speed === s
-                          ? "border-[#7C5CFF]/60 bg-[#7C5CFF]/15 text-[#E6E8EE]"
-                          : "border-[#1E2330] bg-[#0B0D12] text-[#8A91A3]",
+                          ? "border-[#2388F5]/60 bg-[#2388F5]/15 text-[#F4F6FA]"
+                          : "border-white/[0.09] bg-[#050608] text-[#8B94A7]",
                       )}
                     >
                       {s}×
@@ -191,7 +190,7 @@ export function AttackReplayView() {
                   ))}
                   <span
                     data-testid="replay-step-counter"
-                    className="ml-3 font-forensic text-xs text-[#E6E8EE]"
+                    className="ml-3 font-forensic text-xs text-[#F4F6FA]"
                   >
                     Step {stepIndex + 1} / {replaySteps.length}
                   </span>
@@ -234,7 +233,7 @@ export function AttackReplayView() {
                 data-testid="replay-active-step-card"
                 className={cn(
                   "flex flex-col justify-between",
-                  currentStep.isTamperStep && "border-[#FF4D5E]/50",
+                  currentStep.isTamperStep && "border-[#F59E0B]/50",
                 )}
               >
                 <CardHeader>
@@ -245,21 +244,21 @@ export function AttackReplayView() {
                       <ConfidenceBadge confidence={currentStep.confidence} />
                     </div>
                     {currentStep.mitreId && (
-                      <span className="font-forensic text-xs text-[#35C7E8]">
+                      <span className="font-forensic text-xs text-[#3B9EFF]">
                         {currentStep.mitreId}
                       </span>
                     )}
                   </div>
 
                   <CardTitle className="mt-2">{currentStep.title}</CardTitle>
-                  <CardDescription className="mt-1 leading-relaxed text-[#E6E8EE]/90">
+                  <CardDescription className="mt-1 leading-relaxed text-[#F4F6FA]/90">
                     {currentStep.narrative}
                   </CardDescription>
                 </CardHeader>
 
                 <CardContent className="flex flex-col gap-3">
-                  <div className="rounded-[8px] border border-[#1E2330] bg-[#0B0D12] p-2.5">
-                    <div className="mb-1 text-[10px] uppercase tracking-wider text-[#8A91A3]">
+                  <div className="rounded-[8px] border border-white/[0.09] bg-[#050608] p-2.5">
+                    <div className="mb-1 text-[10px] uppercase tracking-wider text-[#8B94A7]">
                       {isSrumStep ? "SRUM Hourly Window" : "Event Time (UTC)"}
                     </div>
                     {isSrumStep ? (
@@ -309,12 +308,12 @@ export function AttackReplayView() {
                       className={cn(
                         "flex flex-col gap-1.5 rounded-[10px] border p-3 text-left transition-all duration-150",
                         isCurrent
-                          ? "border-[#7C5CFF] bg-[#7C5CFF]/15 shadow-[0_0_14px_rgba(124,92,255,0.22)]"
-                          : "border-[#1E2330] bg-[#0B0D12] hover:border-[#2C3347]",
+                          ? "border-[#2388F5] bg-[#2388F5]/15"
+                          : "border-white/[0.09] bg-[#050608] hover:border-[#2B3448]",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-forensic text-xs font-semibold text-[#7C5CFF]">
+                        <span className="font-forensic text-xs font-semibold text-[#2388F5]">
                           #{step.stepNumber}
                         </span>
                         <InferenceBadge kind={step.kind} />
@@ -329,11 +328,11 @@ export function AttackReplayView() {
                           <UtcTimestamp
                             iso={step.timestamp}
                             includeDate={false}
-                            className="text-[11px] text-[#8A91A3]"
+                            className="text-[11px] text-[#8B94A7]"
                           />
                         )}
                       </div>
-                      <div className="text-xs font-medium text-[#E6E8EE]">{step.title}</div>
+                      <div className="text-xs font-medium text-[#F4F6FA]">{step.title}</div>
                     </button>
                   );
                 })}

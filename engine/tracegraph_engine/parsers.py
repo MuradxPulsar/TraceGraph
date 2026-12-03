@@ -144,6 +144,7 @@ class ParsedImageData:
     presence_records: list[ParsedPresenceRecord] = field(default_factory=list)
     srum_records: list[ParsedSrumNetworkRecord] = field(default_factory=list)
     artifact_summaries: list[ArtifactSummary] = field(default_factory=list)
+    is_live_triage: bool = False
 
 
 def _safe_plugin_iter(target: Any, attr_path: tuple[str, ...], **kwargs: Any) -> tuple[bool, list[Any], str | None]:

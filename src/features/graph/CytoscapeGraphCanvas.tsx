@@ -49,18 +49,22 @@ const CYTOSCAPE_STYLES: StylesheetStyle[] = [
     selector: "node",
     style: {
       label: "data(label)",
-      color: "#E6E8EE",
+      color: "#F4F6FA",
       "font-family": "Inter, system-ui, sans-serif",
       "font-size": "11px",
       "text-valign": "bottom",
-      "text-margin-y": 6,
+      "text-margin-y": 7,
       "text-wrap": "wrap",
-      "text-max-width": "140px",
-      "background-color": "#171B24",
-      "border-width": 2,
-      "border-color": "#35C7E8",
-      width: 34,
-      height: 34,
+      "text-max-width": "148px",
+      "background-color": "#0D1119",
+      "border-width": 1.8,
+      "border-color": "#00FFAA",
+      "underlay-color": "#000000",
+      "underlay-padding": 5,
+      "underlay-opacity": 0.48,
+      "underlay-shape": "round-rectangle",
+      width: 36,
+      height: 36,
       shape: "round-rectangle",
     },
   },
@@ -68,29 +72,38 @@ const CYTOSCAPE_STYLES: StylesheetStyle[] = [
     selector: 'node[nodeType = "host"]',
     style: {
       shape: "hexagon",
-      width: 42,
-      height: 42,
-      "border-color": "#7C5CFF",
-      "background-color": "#1A1633",
+      width: 44,
+      height: 44,
+      "border-color": "#2388F5",
+      "background-color": "#0B1628",
+      "underlay-color": "#1677D2",
+      "underlay-padding": 6,
+      "underlay-opacity": 0.18,
+      "underlay-shape": "ellipse",
     },
   },
   {
     selector: 'node[isTamper = "true"]',
     style: {
-      "border-color": "#FF4D5E",
-      "background-color": "#261219",
+      "border-style": "dashed",
+      "border-color": "#F59E0B",
+      "background-color": "#1C1408",
     },
   },
   {
     selector: 'node[kind = "inference"]',
     style: {
       "border-style": "dashed",
-      "border-width": 2.5,
-      "border-color": "#FF4D5E",
-      "background-color": "#2A1219",
+      "border-width": 2.4,
+      "border-color": "#F59E0B",
+      "background-color": "#1E1508",
+      "underlay-color": "#F59E0B",
+      "underlay-padding": 6,
+      "underlay-opacity": 0.16,
+      "underlay-shape": "ellipse",
       shape: "diamond",
-      width: 38,
-      height: 38,
+      width: 40,
+      height: 40,
     },
   },
   {
@@ -100,8 +113,8 @@ const CYTOSCAPE_STYLES: StylesheetStyle[] = [
       height: 8,
       label: "",
       "border-width": 1,
-      "border-color": "#1E2330",
-      "background-color": "#262D3D",
+      "border-color": "#1E2533",
+      "background-color": "#182030",
       opacity: 0.55,
     },
   },
@@ -116,33 +129,37 @@ const CYTOSCAPE_STYLES: StylesheetStyle[] = [
     style: {
       opacity: 1,
       "border-width": 3.5,
-      "border-color": "#7C5CFF",
-      "overlay-color": "#7C5CFF",
-      "overlay-opacity": 0.25,
+      "border-color": "#3B9EFF",
+      "overlay-color": "#2388F5",
+      "overlay-opacity": 0.22,
       "overlay-padding": 8,
     },
   },
   {
     selector: "node.selected-node",
     style: {
-      "border-width": 3.5,
-      "border-color": "#7C5CFF",
+      "border-width": 3,
+      "border-color": "#3B9EFF",
+      "underlay-color": "#2388F5",
+      "underlay-padding": 8,
+      "underlay-opacity": 0.28,
+      "underlay-shape": "ellipse",
     },
   },
   {
     selector: "edge",
     style: {
-      width: 2,
-      "line-color": "#2D364A",
-      "target-arrow-color": "#2D364A",
+      width: 1.8,
+      "line-color": "#2A3346",
+      "target-arrow-color": "#2A3346",
       "target-arrow-shape": "triangle",
       "curve-style": "bezier",
       label: "data(label)",
-      color: "#8A91A3",
+      color: "#8B94A7",
       "font-size": "9px",
       "font-family": "JetBrains Mono, monospace",
-      "text-background-color": "#0B0D12",
-      "text-background-opacity": 0.85,
+      "text-background-color": "#050608",
+      "text-background-opacity": 0.88,
       "text-background-padding": "2px",
     },
   },
@@ -150,8 +167,33 @@ const CYTOSCAPE_STYLES: StylesheetStyle[] = [
     selector: 'edge[kind = "inference"]',
     style: {
       "line-style": "dashed",
-      "line-color": "#FF4D5E",
-      "target-arrow-color": "#FF4D5E",
+      "line-dash-pattern": [6, 4],
+      "line-color": "#F59E0B",
+      "target-arrow-color": "#F59E0B",
+    },
+  },
+  {
+    selector: "edge.path-active",
+    style: {
+      width: 2.8,
+      "line-style": "dashed",
+      "line-dash-pattern": [8, 4],
+      "line-color": "#3B9EFF",
+      "target-arrow-color": "#3B9EFF",
+      color: "#F4F6FA",
+      "z-index": 20,
+    },
+  },
+  {
+    selector: 'edge[kind = "inference"].path-active',
+    style: {
+      width: 3,
+      "line-style": "dashed",
+      "line-dash-pattern": [8, 4],
+      "line-color": "#F59E0B",
+      "target-arrow-color": "#F59E0B",
+      color: "#F59E0B",
+      "z-index": 20,
     },
   },
   {
@@ -165,8 +207,8 @@ const CYTOSCAPE_STYLES: StylesheetStyle[] = [
     style: {
       opacity: 1,
       width: 3,
-      "line-color": "#7C5CFF",
-      "target-arrow-color": "#7C5CFF",
+      "line-color": "#3B9EFF",
+      "target-arrow-color": "#3B9EFF",
     },
   },
 ];
@@ -310,13 +352,21 @@ export function CytoscapeGraphCanvas({
     if (!cy) return;
 
     cy.nodes().removeClass("selected-node replay-active dimmed");
-    cy.edges().removeClass("replay-active dimmed");
+    cy.edges().removeClass("replay-active path-active dimmed");
+
+    const hasReplay = Boolean(activeReplayNodeIds && activeReplayNodeIds.length > 0);
 
     if (selectedNodeId) {
-      cy.getElementById(selectedNodeId).addClass("selected-node");
+      const sel = cy.getElementById(selectedNodeId);
+      if (sel.length > 0) {
+        sel.addClass("selected-node");
+        if (!hasReplay) {
+          sel.connectedEdges().addClass("path-active");
+        }
+      }
     }
 
-    if (activeReplayNodeIds && activeReplayNodeIds.length > 0) {
+    if (hasReplay && activeReplayNodeIds) {
       const nodeSet = new Set(activeReplayNodeIds);
       const edgeSet = new Set(activeReplayEdgeIds ?? []);
       cy.nodes().forEach((ele) => {
@@ -336,8 +386,7 @@ export function CytoscapeGraphCanvas({
     }
   }, [selectedNodeId, activeReplayNodeIds, activeReplayEdgeIds, elements]);
 
-  // Lightweight Ghost Node pulse: touches ONLY kind="inference" nodes (~3 nodes),
-  // respects prefers-reduced-motion, and keeps 500+ node pan/zoom smooth.
+  // Lightweight Ghost Node pulse + luminous animated flow on selected connection paths
   useEffect(() => {
     const cy = cyRef.current;
     if (!cy || reduceMotion || !canUseCanvas2d()) return;
@@ -347,21 +396,32 @@ export function CytoscapeGraphCanvas({
     if (prefersReduced) return;
 
     let pulseHigh = false;
-    const timer = window.setInterval(() => {
+    const pulseTimer = window.setInterval(() => {
       pulseHigh = !pulseHigh;
       const ghostNodes = cy.nodes('[kind = "inference"]');
       ghostNodes.style({
-        "border-width": pulseHigh ? 3.5 : 2,
-        "border-opacity": pulseHigh ? 1 : 0.5,
+        "border-width": pulseHigh ? 3.2 : 2,
+        "border-opacity": pulseHigh ? 1 : 0.52,
       });
-    }, 850);
+    }, 900);
 
-    return () => window.clearInterval(timer);
+    let dashOffset = 0;
+    const flowTimer = window.setInterval(() => {
+      const activeEdges = cy.edges(".path-active");
+      if (activeEdges.length === 0) return;
+      dashOffset = (dashOffset - 2) % 24;
+      activeEdges.style("line-dash-offset", dashOffset);
+    }, 80);
+
+    return () => {
+      window.clearInterval(pulseTimer);
+      window.clearInterval(flowTimer);
+    };
   }, [elements, reduceMotion]);
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-[10px] border border-[#1E2330] bg-[#0B0D12] ${heightClassName}`}
+      className={`casp-graph-stage relative w-full overflow-hidden rounded-[12px] border border-white/[0.09] ${heightClassName}`}
     >
       <div
         ref={containerRef}

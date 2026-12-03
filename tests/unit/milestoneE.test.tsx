@@ -111,15 +111,12 @@ describe("Milestone E — Log Integrity, Findings, Rules, Report & Settings", ()
       );
     });
 
-    // Screen 10: Settings + Reset Demo
+    // Screen 10: Settings
     await user.click(screen.getByTestId("nav-settings"));
     await waitFor(() => {
-      expect(screen.getByTestId("screen-heading")).toHaveTextContent("Settings & About");
+      expect(screen.getByTestId("screen-heading")).toHaveTextContent("Settings");
     });
     await user.click(screen.getByTestId("setting-reduce-motion-switch"));
-    await user.click(screen.getByTestId("reset-demo-btn"));
-    await waitFor(() => {
-      expect(screen.getByTestId("reset-demo-notice")).toHaveTextContent("restored");
-    });
+    expect(screen.getByTestId("engine-status-badge")).toBeInTheDocument();
   });
 });

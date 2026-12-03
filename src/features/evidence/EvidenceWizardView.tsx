@@ -4,11 +4,13 @@ import {
   FileArchive,
   HardDrive,
   Hash,
+  Laptop,
   ShieldAlert,
   UploadCloud,
   XCircle,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { apiClient } from "@/api/client";
 import { UtcTimestamp } from "@/components/shared/HonestyBadges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +18,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PRESENCE_EVIDENCE_NOTE } from "@/lib/honesty";
 import { cn, formatBytes, truncateHash } from "@/lib/utils";
 import { useTraceStore } from "@/store/useTraceStore";
-import type { ArtifactDetection, Evidence, IngestProgressEvent } from "@/types/forensics";
+import type {
+  ArtifactDetection,
+  Evidence,
+  IngestProgressEvent,
+  LocalSystemDisk,
+} from "@/types/forensics";
 
 interface SamplePreset {
   id: string;
@@ -198,6 +205,7 @@ export function EvidenceWizardView() {
   const custodyLog = useTraceStore((s) => s.custodyLog);
   const dataMode = useTraceStore((s) => s.dataMode);
   const addEvidence = useTraceStore((s) => s.addEvidence);
+  const createCase = useTraceStore((s) => s.createCase);
   const runRealIngest = useTraceStore((s) => s.runRealIngest);
   const cancelRealIngest = useTraceStore((s) => s.cancelRealIngest);
 
@@ -219,10 +227,27 @@ export function EvidenceWizardView() {
   const [attachedNotice, setAttachedNotice] = useState<string | null>(null);
 
   // Real-engine ingest state
+  const [localDisks, setLocalDisks] = useState<LocalSystemDisk[]>([]);
   const [realImagePath, setRealImagePath] = useState("");
   const [realJob, setRealJob] = useState<IngestProgressEvent | null>(null);
   const [realIngesting, setRealIngesting] = useState(false);
   const [realError, setRealError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (dataMode !== "real") return;
+    let active = true;
+    void apiClient
+      .listSystemDisks()
+      .then((disks) => {
+        if (active) setLocalDisks(disks);
+      })
+      .catch(() => {
+        if (active) setLocalDisks([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [dataMode]);
 
   useEffect(() => {
     return () => {
@@ -255,25 +280,39 @@ export function EvidenceWizardView() {
     };
   }, [dataMode]);
 
-  const handleStartRealIngest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeCase || !realImagePath.trim() || realIngesting) return;
+  const startIngestForPath = async (targetPath: string, diskForAutoCase?: LocalSystemDisk) => {
+    if (!targetPath.trim() || realIngesting) return;
     setRealError(null);
     setRealIngesting(true);
-    setRealJob({
-      jobId: "",
-      caseId: activeCase.id,
-      status: "running",
-      stage: "starting",
-      progress: 1,
-      message: "Starting read-only Dissect ingest...",
-    });
-    const controller = new AbortController();
-    abortRef.current = controller;
     try {
+      let targetCaseId = activeCase?.id;
+      if (!targetCaseId) {
+        const created = await createCase({
+          name: diskForAutoCase
+            ? `${diskForAutoCase.label} (${diskForAutoCase.hostName})`
+            : "Local Forensic Triage",
+          hostName: diskForAutoCase?.hostName ?? "LOCAL-HOST",
+          osVersion: diskForAutoCase?.osVersion ?? "Windows",
+          examiner: "Local Examiner",
+          summary: `Read-only forensic triage of ${targetPath}`,
+        });
+        targetCaseId = created.id;
+      }
+
+      setRealJob({
+        jobId: "",
+        caseId: targetCaseId,
+        status: "running",
+        stage: "starting",
+        progress: 1,
+        message: "Starting read-only Dissect ingest...",
+      });
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       const finalEvent = await runRealIngest(
-        activeCase.id,
-        realImagePath.trim(),
+        targetCaseId,
+        targetPath.trim(),
         (evt) => setRealJob(evt),
         controller.signal,
       );
@@ -282,10 +321,20 @@ export function EvidenceWizardView() {
         setRealError(finalEvent.error ?? finalEvent.message);
       }
     } catch (err) {
-      setRealError(err instanceof Error ? err.message : "Failed to ingest image");
+      setRealError(err instanceof Error ? err.message : "Failed to ingest evidence");
     } finally {
       setRealIngesting(false);
     }
+  };
+
+  const handleStartRealIngest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await startIngestForPath(realImagePath);
+  };
+
+  const handleScanLocalDisk = async (disk: LocalSystemDisk) => {
+    setRealImagePath(disk.mountPath);
+    await startIngestForPath(disk.mountPath, disk);
   };
 
   const handleCancelRealIngest = async () => {
@@ -356,30 +405,122 @@ export function EvidenceWizardView() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-1 flex items-center gap-2">
-            <Badge variant="accent">Screen 2</Badge>
-            <span className="font-forensic text-xs text-[#8A91A3]">
-              Target Case: {activeCase?.hostName ?? "WIN-LAB01"}
+            <span className="font-forensic text-xs text-[#8B94A7]">
+              Target Case: {activeCase?.hostName ?? "—"}
             </span>
           </div>
           <h2
             data-testid="screen-heading"
-            className="text-xl font-semibold tracking-tight text-[#E6E8EE]"
+            className="text-xl font-semibold tracking-tight text-[#F4F6FA]"
           >
             Evidence Wizard
           </h2>
-          <p className="mt-1 text-sm text-[#8A91A3]">
-            Drop a forensic disk image or triage bundle to verify SHA-256 integrity and inspect
-            surviving Windows artifacts (mock GUI simulation, zero real evidence parsing).
+          <p className="mt-1 text-sm text-[#8B94A7]">
+            Inspect your local system disk read-only or attach an offline forensic image (E01, VHDX,
+            VHD, RAW) with SHA-256 chain-of-custody verification.
           </p>
         </div>
       </div>
 
-      {/* Dropzone + Sample Preset Triggers (Demo) or Real Dissect Ingest (Real) */}
+      {/* Local System Disks (Your System shown first) + Forensic Image Ingest */}
       {dataMode === "real" ? (
-        <Card data-testid="real-ingest-card">
+        <div className="flex flex-col gap-5">
+          {localDisks.length > 0 && (
+            <Card data-testid="local-system-disks-card">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Laptop className="h-4 w-4 text-[#2388F5]" />
+                  Local System Disks
+                </CardTitle>
+                <CardDescription>
+                  Mounted volumes detected on this host. Your active OS disk appears first and is
+                  always inspected strictly read-only.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {localDisks.map((disk) => {
+                  const usedPct =
+                    disk.totalBytes > 0
+                      ? Math.min(100, Math.round((disk.usedBytes / disk.totalBytes) * 100))
+                      : 0;
+                  return (
+                    <div
+                      key={disk.id}
+                      data-testid={disk.isCurrentSystem ? "your-system-disk-card" : `disk-${disk.id}`}
+                      className={cn(
+                        "flex flex-col justify-between gap-3 rounded-[10px] border p-4 transition-colors duration-150",
+                        disk.isCurrentSystem
+                          ? "border-[#2388F5]/55 bg-[#0C1320]/90"
+                          : "border-white/[0.09] bg-[#050608]",
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-[#F4F6FA]">
+                              {disk.label}
+                            </span>
+                            {disk.isCurrentSystem && (
+                              <Badge variant="verified" data-testid="your-system-badge">
+                                Your System
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="mt-1 font-forensic text-xs text-[#8B94A7]">
+                            {disk.mountPath} · {disk.hostName} · {disk.osVersion}
+                          </div>
+                        </div>
+                        <HardDrive
+                          className={cn(
+                            "h-5 w-5 shrink-0",
+                            disk.isCurrentSystem ? "text-[#3B9EFF]" : "text-[#8B94A7]",
+                          )}
+                        />
+                      </div>
+
+                      <div>
+                        <div className="mb-1.5 flex items-center justify-between font-forensic text-[11px] text-[#8B94A7]">
+                          <span>
+                            {formatBytes(disk.usedBytes)} / {formatBytes(disk.totalBytes)}
+                          </span>
+                          <span>{usedPct}% used</span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                          <div
+                            className={cn(
+                              "h-full rounded-full",
+                              disk.isCurrentSystem ? "bg-[#2388F5]" : "bg-[#8B94A7]",
+                            )}
+                            style={{ width: `${usedPct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={disk.isCurrentSystem ? "default" : "secondary"}
+                          data-testid={
+                            disk.isCurrentSystem ? "scan-your-system-btn" : `scan-${disk.id}-btn`
+                          }
+                          disabled={realIngesting}
+                          onClick={() => void handleScanLocalDisk(disk)}
+                        >
+                          {disk.isCurrentSystem ? "Scan Your System" : `Scan ${disk.mountPath}`}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          )}
+
+          <Card data-testid="real-ingest-card">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <HardDrive className="h-4 w-4 text-[#2ECC8F]" />
+              <HardDrive className="h-4 w-4 text-[#00FFAA]" />
               Ingest Real Forensic Image (Read-Only · Dissect)
             </CardTitle>
             <CardDescription>
@@ -401,7 +542,7 @@ export function EvidenceWizardView() {
                 value={realImagePath}
                 onChange={(e) => setRealImagePath(e.target.value)}
                 placeholder="C:\LabImages\win11-lab.vhdx"
-                className="h-9 min-w-[280px] flex-1 rounded-[8px] border border-[#1E2330] bg-[#0B0D12] px-3 font-forensic text-xs text-[#E6E8EE] placeholder:text-[#8A91A3] focus:border-[#7C5CFF] focus:outline-none"
+                className="h-9 min-w-[280px] flex-1 rounded-[8px] border border-white/[0.09] bg-[#050608] px-3 font-forensic text-xs text-[#F4F6FA] placeholder:text-[#8B94A7] focus:border-[#2388F5] focus:outline-none"
               />
               {!realIngesting ? (
                 <Button
@@ -428,29 +569,29 @@ export function EvidenceWizardView() {
             {realJob && (
               <div
                 data-testid="real-ingest-progress"
-                className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-4"
+                className="rounded-[10px] border border-white/[0.09] bg-[#050608] p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-medium text-[#E6E8EE]">{realJob.message}</span>
-                  <span className="font-forensic text-[#35C7E8]">
+                  <span className="font-medium text-[#F4F6FA]">{realJob.message}</span>
+                  <span className="font-forensic text-[#3B9EFF]">
                     {realJob.status.toUpperCase()} · {realJob.progress}%
                   </span>
                 </div>
-                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#171B24]">
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#111621]">
                   <div
                     className={cn(
                       "h-full transition-all duration-150",
                       realJob.status === "completed"
-                        ? "bg-[#2ECC8F]"
+                        ? "bg-[#00FFAA]"
                         : realJob.status === "failed" || realJob.status === "cancelled"
-                          ? "bg-[#FF4D5E]"
-                          : "bg-[#7C5CFF]",
+                          ? "bg-[#F59E0B]"
+                          : "bg-[#2388F5]",
                     )}
                     style={{ width: `${realJob.progress}%` }}
                   />
                 </div>
                 {realJob.sha256 && (
-                  <div className="mt-2 font-forensic text-[11px] text-[#8A91A3]">
+                  <div className="mt-2 font-forensic text-[11px] text-[#8B94A7]">
                     SHA-256: {realJob.sha256}
                   </div>
                 )}
@@ -461,18 +602,19 @@ export function EvidenceWizardView() {
               <div
                 role="alert"
                 data-testid="real-ingest-error"
-                className="rounded-[8px] border border-[#FF4D5E]/50 bg-[#FF4D5E]/10 px-3 py-2 text-xs text-[#FF4D5E]"
+                className="rounded-[8px] border border-[#F59E0B]/50 bg-[#F59E0B]/10 px-3 py-2 text-xs text-[#F59E0B]"
               >
                 {realError}
               </div>
             )}
           </CardContent>
         </Card>
+        </div>
       ) : (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <UploadCloud className="h-4 w-4 text-[#7C5CFF]" />
+              <UploadCloud className="h-4 w-4 text-[#2388F5]" />
               Acquire / Stage Forensic Image
             </CardTitle>
             <CardDescription>
@@ -506,15 +648,15 @@ export function EvidenceWizardView() {
               className={cn(
                 "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[10px] border-2 border-dashed p-8 text-center transition-all duration-150",
                 isDragging
-                  ? "border-[#7C5CFF] bg-[#7C5CFF]/10 shadow-[0_0_18px_rgba(124,92,255,0.22)]"
-                  : "border-[#1E2330] bg-[#0B0D12] hover:border-[#7C5CFF]/60 hover:bg-[#171B24]/50",
+                  ? "border-[#2388F5] bg-[#2388F5]/10"
+                  : "border-white/[0.09] bg-[#050608] hover:border-[#2388F5]/60 hover:bg-[#111621]/50",
               )}
             >
-              <HardDrive className="h-8 w-8 text-[#7C5CFF]" />
-              <div className="text-sm font-medium text-[#E6E8EE]">
+              <HardDrive className="h-8 w-8 text-[#2388F5]" />
+              <div className="text-sm font-medium text-[#F4F6FA]">
                 Drag and drop forensic image here, or click to browse
               </div>
-              <div className="text-xs text-[#8A91A3]">
+              <div className="text-xs text-[#8B94A7]">
                 Simulated client-side SHA-256 verification · No files leave your workstation
               </div>
               <input
@@ -528,7 +670,7 @@ export function EvidenceWizardView() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-[#8A91A3]">Or load a simulated lab collection:</span>
+              <span className="text-xs text-[#8B94A7]">Or load a simulated lab collection:</span>
               <div className="flex flex-wrap gap-2">
                 {SAMPLE_PRESETS.map((preset) => (
                   <Button
@@ -539,7 +681,7 @@ export function EvidenceWizardView() {
                     data-testid={`load-preset-${preset.id}`}
                     onClick={() => startMockIngestion(preset)}
                   >
-                    <FileArchive className="h-3.5 w-3.5 text-[#7C5CFF]" />
+                    <FileArchive className="h-3.5 w-3.5 text-[#2388F5]" />
                     {preset.filename}
                   </Button>
                 ))}
@@ -550,22 +692,22 @@ export function EvidenceWizardView() {
             {stagedFile && (
               <div
                 data-testid="hash-progress-panel"
-                className="rounded-[10px] border border-[#1E2330] bg-[#0B0D12] p-4"
+                className="rounded-[10px] border border-white/[0.09] bg-[#050608] p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Hash className="h-4 w-4 text-[#35C7E8]" />
-                    <span className="font-forensic text-xs font-medium text-[#E6E8EE]">
+                    <Hash className="h-4 w-4 text-[#3B9EFF]" />
+                    <span className="font-forensic text-xs font-medium text-[#F4F6FA]">
                       {stagedFile.filename}
                     </span>
                     <Badge variant="neutral">{stagedFile.imageType}</Badge>
-                    <span className="font-forensic text-xs text-[#8A91A3]">
+                    <span className="font-forensic text-xs text-[#8B94A7]">
                       {formatBytes(stagedFile.sizeBytes)}
                     </span>
                   </div>
                   <span
                     data-testid="hash-progress-pct"
-                    className="font-forensic text-xs text-[#35C7E8]"
+                    className="font-forensic text-xs text-[#3B9EFF]"
                   >
                     {scanState === "complete"
                       ? "SHA-256 Verified (100%)"
@@ -573,11 +715,11 @@ export function EvidenceWizardView() {
                   </span>
                 </div>
 
-                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#171B24]">
+                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#111621]">
                   <div
                     className={cn(
                       "h-full transition-all duration-150",
-                      scanState === "complete" ? "bg-[#2ECC8F]" : "bg-[#7C5CFF]",
+                      scanState === "complete" ? "bg-[#00FFAA]" : "bg-[#2388F5]",
                     )}
                     style={{ width: `${hashProgress}%` }}
                   />
@@ -586,7 +728,7 @@ export function EvidenceWizardView() {
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <span
                     data-testid="computed-sha256"
-                    className="font-forensic text-[11px] text-[#8A91A3]"
+                    className="font-forensic text-[11px] text-[#8B94A7]"
                   >
                     SHA-256: {scanState === "complete" ? stagedFile.sha256 : "Calculating digest…"}
                   </span>
@@ -605,7 +747,7 @@ export function EvidenceWizardView() {
                 {attachedNotice && (
                   <div
                     data-testid="evidence-attached-notice"
-                    className="mt-2 flex items-center gap-1.5 text-xs text-[#2ECC8F]"
+                    className="mt-2 flex items-center gap-1.5 text-xs text-[#00FFAA]"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {attachedNotice}
@@ -645,13 +787,13 @@ export function EvidenceWizardView() {
                 className={cn(
                   "flex flex-col justify-between gap-2 rounded-[10px] border p-3 transition-colors duration-150",
                   item.status === "tampered"
-                    ? "border-[#FF4D5E]/50 bg-[#FF4D5E]/5"
-                    : "border-[#1E2330] bg-[#0B0D12]",
+                    ? "border-[#F59E0B]/50 bg-[#F59E0B]/5"
+                    : "border-white/[0.09] bg-[#050608]",
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="font-forensic text-sm font-semibold text-[#E6E8EE]">
+                    <span className="font-forensic text-sm font-semibold text-[#F4F6FA]">
                       {item.artifact}
                     </span>
                     {item.presenceOnly && (
@@ -681,9 +823,9 @@ export function EvidenceWizardView() {
                   )}
                 </div>
 
-                <p className="text-xs leading-relaxed text-[#8A91A3]">{item.note}</p>
+                <p className="text-xs leading-relaxed text-[#8B94A7]">{item.note}</p>
 
-                <div className="flex items-center justify-between font-forensic text-[11px] text-[#8A91A3]">
+                <div className="flex items-center justify-between font-forensic text-[11px] text-[#8B94A7]">
                   <span>Records: {item.recordCount.toLocaleString()}</span>
                   {item.sha256 && <span>SHA-256: {truncateHash(item.sha256, 8, 6)}</span>}
                 </div>
@@ -703,33 +845,33 @@ export function EvidenceWizardView() {
         </CardHeader>
         <CardContent>
           {evidence.length === 0 ? (
-            <p className="text-xs text-[#8A91A3]">
+            <p className="text-xs text-[#8B94A7]">
               No evidence attached yet. Stage a sample collection above to populate this case.
             </p>
           ) : (
-            <div className="divide-y divide-[#1E2330] rounded-[10px] border border-[#1E2330] bg-[#0B0D12]">
+            <div className="divide-y divide-white/[0.08] rounded-[10px] border border-white/[0.09] bg-[#050608]">
               {evidence.map((ev) => (
                 <div
                   key={ev.id}
                   data-testid={`attached-evidence-${ev.id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs"
                 >
                   <div className="flex flex-col gap-0.5">
                     <div className="flex items-center gap-2">
-                      <span className="font-forensic font-semibold text-[#E6E8EE]">
+                      <span className="font-forensic font-semibold text-[#F4F6FA]">
                         {ev.filename}
                       </span>
                       <Badge variant="neutral">{ev.imageType}</Badge>
                     </div>
-                    <span className="font-forensic text-[11px] text-[#8A91A3]">
+                    <span className="font-forensic text-[11px] text-[#8B94A7]">
                       SHA-256: {ev.sha256}
                     </span>
                   </div>
                   <div className="flex flex-col items-end gap-0.5">
-                    <span className="font-forensic text-[#E6E8EE]">
+                    <span className="font-forensic text-[#F4F6FA]">
                       {formatBytes(ev.sizeBytes)}
                     </span>
-                    <UtcTimestamp iso={ev.acquiredAt} className="text-[11px] text-[#8A91A3]" />
+                    <UtcTimestamp iso={ev.acquiredAt} className="text-[11px] text-[#8B94A7]" />
                   </div>
                 </div>
               ))}
@@ -746,7 +888,7 @@ export function EvidenceWizardView() {
             <CardDescription>Immutable read-only ingest and hashing audit trail.</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="divide-y divide-[#1E2330] rounded-[10px] border border-[#1E2330] bg-[#0B0D12]">
+            <div className="divide-y divide-white/[0.08] rounded-[10px] border border-white/[0.09] bg-[#050608]">
               {custodyLog.map((entry) => (
                 <div
                   key={entry.id}
@@ -756,14 +898,14 @@ export function EvidenceWizardView() {
                     <Badge variant="neutral" className="font-forensic">
                       {entry.what}
                     </Badge>
-                    <span className="text-[#8A91A3]">{entry.who}</span>
+                    <span className="text-[#8B94A7]">{entry.who}</span>
                     {entry.sha256 && (
-                      <span className="font-forensic text-[11px] text-[#35C7E8]">
+                      <span className="font-forensic text-[11px] text-[#3B9EFF]">
                         {truncateHash(entry.sha256, 10, 6)}
                       </span>
                     )}
                   </div>
-                  <UtcTimestamp iso={entry.whenUtc} className="text-[11px] text-[#8A91A3]" />
+                  <UtcTimestamp iso={entry.whenUtc} className="text-[11px] text-[#8B94A7]" />
                 </div>
               ))}
             </div>

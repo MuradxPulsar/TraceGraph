@@ -24,6 +24,7 @@ from tracegraph_engine.report_builder import (
     render_report_html,
     render_report_pdf,
 )
+from tracegraph_engine.system_disks import list_local_disks
 
 
 class CreateCaseBody(BaseModel):
@@ -134,6 +135,10 @@ def create_app(
         if row is None:
             raise HTTPException(status_code=404, detail=f"Case not found: {case_id}")
         return row
+
+    @app.get("/api/system/disks", dependencies=[Depends(require_auth)])
+    def get_system_disks() -> list[dict[str, Any]]:
+        return list_local_disks()
 
     @app.get("/api/cases", dependencies=[Depends(require_auth)])
     def list_cases() -> list[dict[str, Any]]:

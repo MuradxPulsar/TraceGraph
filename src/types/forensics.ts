@@ -271,6 +271,18 @@ export interface AppSettings {
 
 export type DataMode = "demo" | "real";
 
+export interface LocalSystemDisk {
+  id: string;
+  label: string;
+  mountPath: string;
+  hostName: string;
+  osVersion: string;
+  totalBytes: number;
+  usedBytes: number;
+  freeBytes: number;
+  isCurrentSystem: boolean;
+}
+
 export interface IngestProgressEvent {
   jobId: string;
   caseId: string;
