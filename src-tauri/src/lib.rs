@@ -3,6 +3,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{Manager, RunEvent, State};
@@ -23,6 +24,7 @@ pub struct EngineConfig {
 struct SidecarState {
     inner: Arc<Mutex<Option<ManagedSidecar>>>,
     boot_lock: Arc<Mutex<()>>,
+    fullscreen: AtomicBool,
 }
 
 struct ManagedSidecar {
@@ -303,22 +305,38 @@ async fn restart_engine(state: State<'_, SidecarState>) -> Result<EngineConfig, 
 }
 
 #[tauri::command]
-fn set_fullscreen(window: tauri::Window, fullscreen: bool) -> Result<bool, String> {
-    if fullscreen && window.is_maximized().unwrap_or(false) {
+fn set_fullscreen(
+    window: tauri::Window,
+    state: State<'_, SidecarState>,
+    fullscreen: bool,
+) -> Result<bool, String> {
+    // Use borderless maximized instead of Win32 exclusive fullscreen so Windows 11 DWM/WebView2
+    // never drops hardware mouse cursor after 3-5 seconds.
+    let _ = window.set_fullscreen(false);
+    if fullscreen {
+        window
+            .set_decorations(false)
+            .map_err(|e| format!("Failed to hide decorations: {e}"))?;
+        window
+            .maximize()
+            .map_err(|e| format!("Failed to maximize window: {e}"))?;
+        let _ = window.set_focus();
+        state.fullscreen.store(true, Ordering::SeqCst);
+        Ok(true)
+    } else {
         let _ = window.unmaximize();
+        window
+            .set_decorations(true)
+            .map_err(|e| format!("Failed to restore decorations: {e}"))?;
+        let _ = window.set_focus();
+        state.fullscreen.store(false, Ordering::SeqCst);
+        Ok(false)
     }
-    window
-        .set_fullscreen(fullscreen)
-        .map_err(|e| format!("Failed to set fullscreen: {e}"))?;
-    let _ = window.set_focus();
-    Ok(window.is_fullscreen().unwrap_or(fullscreen))
 }
 
 #[tauri::command]
-fn is_fullscreen(window: tauri::Window) -> Result<bool, String> {
-    window
-        .is_fullscreen()
-        .map_err(|e| format!("Failed to query fullscreen state: {e}"))
+fn is_fullscreen(state: State<'_, SidecarState>) -> Result<bool, String> {
+    Ok(state.fullscreen.load(Ordering::SeqCst))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -327,6 +345,7 @@ pub fn run() {
         .manage(SidecarState {
             inner: Arc::new(Mutex::new(None)),
             boot_lock: Arc::new(Mutex::new(())),
+            fullscreen: AtomicBool::new(false),
         })
         .invoke_handler(tauri::generate_handler![
             get_engine_config,
