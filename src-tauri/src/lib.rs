@@ -3,7 +3,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{Manager, RunEvent, State};
 
@@ -21,7 +21,8 @@ pub struct EngineConfig {
 }
 
 struct SidecarState {
-    inner: Mutex<Option<ManagedSidecar>>,
+    inner: Arc<Mutex<Option<ManagedSidecar>>>,
+    boot_lock: Arc<Mutex<()>>,
 }
 
 struct ManagedSidecar {
@@ -238,56 +239,84 @@ fn spawn_sidecar() -> Result<ManagedSidecar, String> {
     })
 }
 
-#[tauri::command]
-fn get_engine_config(state: State<'_, SidecarState>) -> Result<EngineConfig, String> {
-    let mut guard = state
-        .inner
+fn ensure_sidecar_running(
+    inner: &Arc<Mutex<Option<ManagedSidecar>>>,
+    boot_lock: &Arc<Mutex<()>>,
+) -> Result<EngineConfig, String> {
+    let _boot_guard = boot_lock
         .lock()
-        .map_err(|_| "Sidecar state lock poisoned".to_string())?;
-    if let Some(existing) = guard.as_mut() {
-        if existing.child.try_wait().ok().flatten().is_none() {
-            return Ok(existing.config.clone());
+        .map_err(|_| "Sidecar boot lock poisoned".to_string())?;
+
+    {
+        let mut guard = inner
+            .lock()
+            .map_err(|_| "Sidecar state lock poisoned".to_string())?;
+        if let Some(existing) = guard.as_mut() {
+            if existing.child.try_wait().ok().flatten().is_none() {
+                return Ok(existing.config.clone());
+            }
         }
     }
+
     let fresh = spawn_sidecar()?;
     let cfg = fresh.config.clone();
+    let mut guard = inner
+        .lock()
+        .map_err(|_| "Sidecar state lock poisoned".to_string())?;
     *guard = Some(fresh);
     Ok(cfg)
 }
 
 #[tauri::command]
-fn restart_engine(state: State<'_, SidecarState>) -> Result<EngineConfig, String> {
-    let mut guard = state
-        .inner
-        .lock()
-        .map_err(|_| "Sidecar state lock poisoned".to_string())?;
-    *guard = None; // Drop kills existing child & waits cleanly
-    let fresh = spawn_sidecar()?;
-    let cfg = fresh.config.clone();
-    *guard = Some(fresh);
-    Ok(cfg)
+async fn get_engine_config(state: State<'_, SidecarState>) -> Result<EngineConfig, String> {
+    let inner = Arc::clone(&state.inner);
+    let boot_lock = Arc::clone(&state.boot_lock);
+    tauri::async_runtime::spawn_blocking(move || ensure_sidecar_running(&inner, &boot_lock))
+        .await
+        .map_err(|e| format!("Sidecar task join error: {e}"))?
+}
+
+#[tauri::command]
+async fn restart_engine(state: State<'_, SidecarState>) -> Result<EngineConfig, String> {
+    let inner = Arc::clone(&state.inner);
+    let boot_lock = Arc::clone(&state.boot_lock);
+    tauri::async_runtime::spawn_blocking(move || {
+        let _boot_guard = boot_lock
+            .lock()
+            .map_err(|_| "Sidecar boot lock poisoned".to_string())?;
+        {
+            let mut guard = inner
+                .lock()
+                .map_err(|_| "Sidecar state lock poisoned".to_string())?;
+            *guard = None; // Drop kills existing child & waits cleanly off the UI thread
+        }
+        let fresh = spawn_sidecar()?;
+        let cfg = fresh.config.clone();
+        let mut guard = inner
+            .lock()
+            .map_err(|_| "Sidecar state lock poisoned".to_string())?;
+        *guard = Some(fresh);
+        Ok(cfg)
+    })
+    .await
+    .map_err(|e| format!("Sidecar restart task join error: {e}"))?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(SidecarState {
-            inner: Mutex::new(None),
+            inner: Arc::new(Mutex::new(None)),
+            boot_lock: Arc::new(Mutex::new(())),
         })
         .invoke_handler(tauri::generate_handler![get_engine_config, restart_engine])
         .setup(|app| {
-            // Start sidecar eagerly in background so first switch to Real Data is instant
-            let handle = app.handle().clone();
+            // Start sidecar off the Win32 UI thread while splash plays
+            let state = app.state::<SidecarState>();
+            let inner = Arc::clone(&state.inner);
+            let boot_lock = Arc::clone(&state.boot_lock);
             std::thread::spawn(move || {
-                if let Ok(sidecar) = spawn_sidecar() {
-                    let state = handle.state::<SidecarState>();
-                    let result = state.inner.lock();
-                    if let Ok(mut guard) = result {
-                        if guard.is_none() {
-                            *guard = Some(sidecar);
-                        }
-                    }
-                }
+                let _ = ensure_sidecar_running(&inner, &boot_lock);
             });
             Ok(())
         })

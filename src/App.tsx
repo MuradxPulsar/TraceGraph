@@ -17,6 +17,8 @@ import { useTraceStore } from "@/store/useTraceStore";
 export function App() {
   const initialize = useTraceStore((s) => s.initialize);
   const activeScreen = useTraceStore((s) => s.activeScreen);
+  const initialized = useTraceStore((s) => s.initialized);
+  const loading = useTraceStore((s) => s.loading);
   const error = useTraceStore((s) => s.error);
   const clearError = useTraceStore((s) => s.clearError);
   const [showSplash, setShowSplash] = useState(() => import.meta.env.MODE !== "test");
@@ -24,6 +26,8 @@ export function App() {
   useEffect(() => {
     void initialize();
   }, [initialize]);
+
+  const isConnecting = loading && !initialized && !error;
 
   const renderScreen = () => {
     switch (activeScreen) {
@@ -71,7 +75,25 @@ export function App() {
           </div>
         </div>
       )}
-      {renderScreen()}
+      {isConnecting ? (
+        <div
+          data-testid="system-connecting-loader"
+          className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center"
+        >
+          <div
+            aria-hidden="true"
+            className="h-10 w-10 animate-spin rounded-full border-2 border-white/10 border-t-[#2388F5]"
+          />
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-[#F4F6FA]">Sistemə və diskə bağlanır...</p>
+            <p className="text-xs text-[#8B94A7]">
+              Read-only forensic engine &amp; local host volumes initializing
+            </p>
+          </div>
+        </div>
+      ) : (
+        renderScreen()
+      )}
     </AppShell>
     </>
   );
