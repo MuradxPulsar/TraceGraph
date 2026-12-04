@@ -304,12 +304,13 @@ async fn restart_engine(state: State<'_, SidecarState>) -> Result<EngineConfig, 
 
 #[tauri::command]
 fn set_fullscreen(window: tauri::Window, fullscreen: bool) -> Result<bool, String> {
+    if fullscreen && window.is_maximized().unwrap_or(false) {
+        let _ = window.unmaximize();
+    }
     window
         .set_fullscreen(fullscreen)
         .map_err(|e| format!("Failed to set fullscreen: {e}"))?;
-    if !fullscreen {
-        let _ = window.unmaximize();
-    }
+    let _ = window.set_focus();
     Ok(window.is_fullscreen().unwrap_or(fullscreen))
 }
 
@@ -333,15 +334,6 @@ pub fn run() {
             set_fullscreen,
             is_fullscreen
         ])
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::Resized(_) = event {
-                if window.is_maximized().unwrap_or(false)
-                    && !window.is_fullscreen().unwrap_or(false)
-                {
-                    let _ = window.set_fullscreen(true);
-                }
-            }
-        })
         .setup(|app| {
             // Start sidecar off the Win32 UI thread while splash plays
             let state = app.state::<SidecarState>();

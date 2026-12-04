@@ -84,12 +84,10 @@ export function TopCaseBar({ activeCase, inspectorOpen, onToggleInspector }: Top
     };
 
     window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("resize", onChange);
     document.addEventListener("fullscreenchange", onChange);
     void syncState();
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("resize", onChange);
       document.removeEventListener("fullscreenchange", onChange);
     };
   }, [applyFullscreen, fullscreen]);
