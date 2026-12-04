@@ -19,7 +19,12 @@ export type ArtifactSource =
   | "SRUM"
   | "EVTX"
   | "BAM"
+  | "LNK"
+  | "JumpLists"
+  | "Persistence"
   | "Correlated";
+
+export type ReportExportFormat = "html" | "pdf" | "json" | "csv";
 
 export type EvidenceKind = "fact" | "inference";
 export type ConfidenceLevel = "high" | "medium" | "low";
@@ -229,9 +234,20 @@ export interface ReportData {
   examiner?: string;
   generatedAt: string;
   executiveSummary: string;
+  readOnlyVerified?: boolean;
   antiForensicsSummary: string[];
   keyFindingsCount: number;
   ghostNodesCount: number;
+  ghostNodes?: Array<{
+    id: string;
+    label: string;
+    mitreId?: string;
+    confidence: ConfidenceLevel;
+    windowStart: string;
+    windowEnd: string;
+    sources: ArtifactSource[];
+    summary: string;
+  }>;
   mitreTechniques: Array<{ id: string; name: string; count: number }>;
   honestyDisclosures: string[];
   citedNarrative?: string[];

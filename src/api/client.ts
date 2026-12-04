@@ -14,6 +14,7 @@ import type {
   LocalSystemDisk,
   LogIntegrityData,
   ReportData,
+  ReportExportFormat,
   Rule,
   TimelineEvent,
 } from "@/types/forensics";
@@ -53,7 +54,7 @@ export interface TraceGraphClient {
   ): Promise<Rule>;
   reanalyzeCase(caseId: string): Promise<Record<string, number>>;
   getReport(caseId: string): Promise<ReportData>;
-  exportReport(caseId: string, format: "html" | "pdf"): Promise<Blob>;
+  exportReport(caseId: string, format: ReportExportFormat): Promise<Blob>;
   getSettings(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
   resetDemo(): Promise<Case[]>;

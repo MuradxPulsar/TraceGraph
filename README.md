@@ -1,11 +1,12 @@
 # TraceGraph by CaspCore
 
 <p align="left">
-  <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 64 64' fill='none'%3E%3Cpath d='M32 6L6 32L32 58L44 46L38 40L32 46L18 32L32 18L38 24L44 18L32 6Z' fill='%23FFFFFF'/%3E%3Cpath d='M40 14L22 32L40 50L54 36L48 30L40 38L34 32L40 26L48 34L54 28L40 14Z' fill='%236B7280' fill-opacity='0.9'/%3E%3Crect x='27.5' y='27.5' width='9' height='9' transform='rotate(45 32 32)' fill='%232388F5'/%3E%3C/svg%3E" align="absmiddle" alt="CaspCore" />
+  <img src="public/brand/mark-color.svg" width="22" height="22" align="absmiddle" alt="CaspCore" />
   &nbsp;<strong>Official Product of CaspCore — Cybersecurity Division</strong> &nbsp;·&nbsp;
+  <strong>Release:</strong> v1.0.0 &nbsp;·&nbsp;
+  <strong>Installer:</strong> <a href="TraceGraph-Setup.exe">TraceGraph-Setup.exe</a> &nbsp;·&nbsp;
   <strong>Author:</strong> Murad Seferov (<a href="https://github.com/MuradxPulsar">@MuradxPulsar</a>) &nbsp;·&nbsp;
-  <strong>License:</strong> Apache-2.0 + <a href="NOTICE">NOTICE</a> &nbsp;·&nbsp;
-  <strong>Academic Deck:</strong> <a href="docs/TraceGraph_Presentation.pptx">25-Slide Presentation (PPTX)</a>
+  <strong>License:</strong> Apache-2.0 + <a href="NOTICE">NOTICE</a>
 </p>
 
 > **TraceGraph by CaspCore** is the flagship Digital Forensics & Incident Response (DFIR) desktop workstation engineered by the **CaspCore Cybersecurity Division** (*Sovereign Security & Core Engineering*).
@@ -16,17 +17,21 @@
 
 Modern intrusion campaigns routinely deploy **anti-forensic techniques**—including Windows Event Log clearing (`wevtutil cl`, Event IDs `1102`/`104`), Event Log service termination, NTFS timestamp manipulation (*timestomping*), USN Change Journal deletion (`fsutil usn deletejournal`), and self-deleting binaries—to obscure attacker dwell time and break causal incident timelines. Conventional single-source log analyzers go blind when primary telemetry is absent, whereas uncalibrated heuristic tools risk conflating inferred hypotheses with direct forensic facts.
 
-**TraceGraph by CaspCore** is an offline-first, read-only forensic workstation built atop the **Dissect** framework (`dissect.target`), **SQLite**, **FastAPI**, and **Tauri/React**. It automatically discovers local host volumes (**Your System**, read-only) and parses offline Windows forensic disk images (`E01`, `VHDX`, `VHD`, `RAW`) to cross-correlate independent filesystem and execution artifacts (`$MFT`, `$UsnJrnl:$J`, `Prefetch`, and `EVTX`), surfacing deliberate tampering and reconstructing missing execution chains as explicitly labeled **Ghost Nodes (`Inference`)** on a UTC-normalized timeline and interactive causality graph.
+**TraceGraph by CaspCore (v1.0.0)** is an offline-first, read-only enterprise DFIR desktop workstation packaged as a standalone Windows installer ([`TraceGraph-Setup.exe`](TraceGraph-Setup.exe)) built atop Tauri v2, React, FastAPI, SQLite, and the **Dissect** framework (`dissect.target`). It discovers local host volumes (**Your System**, read-only) and parses offline Windows forensic disk images (`E01`, `VHDX`, `VHD`, `RAW`) with automatic **SHA-256 Chain of Custody** verification to cross-correlate `$MFT`, `$UsnJrnl:$J`, `Prefetch`, `EVTX`, `Amcache`, `ShimCache`, `SRUM`, `LNK / JumpLists`, and **Registry Persistence** (`Run`/`RunOnce`, `Services`, `Scheduled Tasks`). Every detection and **Ghost Node (`Inference`)** is automatically tagged with **MITRE ATT&CK** techniques and exported via 1-click CaspCore-branded **PDF, JSON, CSV, and HTML** reports.
 
-![TraceGraph by CaspCore — Forensic Findings & Provenance Inspector](docs/screenshots/milestone-e-findings.png)
+![TraceGraph by CaspCore v1.0 — Forensic Findings & Provenance Inspector](docs/screenshots/milestone-e-findings.png)
 
 ---
 
-## 1. Visual Showcase (TraceGraph by CaspCore)
+## 1. Visual Showcase (v1.0.0 — TraceGraph by CaspCore)
 
 <p align="center">
-  <img src="docs/screenshots/caspcore-your-system-disk.png" alt="Your System Local Disk Discovery & Read-Only Triage" width="49%" />
+  <img src="docs/screenshots/v1-splash.png" alt="CaspCore Official Launch Splash" width="49%" />
+  <img src="docs/screenshots/caspcore-your-system-disk.png" alt="Evidence Wizard — Your System Disk Discovery, SHA-256 Chain of Custody & Read-Only Verified" width="49%" />
+</p>
+<p align="center">
   <img src="docs/screenshots/caspcore-real-graph.png" alt="Causality Graph with Ghost Nodes and Provenance Inspector" width="49%" />
+  <img src="docs/screenshots/milestone-e-report.png" alt="1-Click CaspCore Forensic Report Export (PDF, JSON, CSV, HTML)" width="49%" />
 </p>
 <p align="center">
   <img src="docs/screenshots/milestone-e-log-integrity.png" alt="EVTX Sequence Heatmap and USN Journal Continuity" width="49%" />
@@ -67,8 +72,10 @@ All four detectors evaluate findings using a unified corroboration policy (`engi
 | **`$UsnJrnl:$J`** | NTFS Change Journal | 100 ns + 64-bit USN | Deletable via `fsutil usn deletejournal` | Corroborates `BASIC_INFO_CHANGE`, `FILE_DELETE`, and journal reset/truncation |
 | **`Windows EVTX`** | `System32\winevt\Logs\*.evtx` | Exact ms + `EventRecordID` | Cleared (`1102`/`104`) or EventLog service terminated | Detects per-channel sequence discontinuities and multi-channel overlapping gaps |
 | **`Prefetch (.pf)`** | `Windows\Prefetch\*.pf` | Last run UTC + run count | Survives binary self-deletion | Primary execution proof for logless/self-deleted binary reconstruction |
-| **`Amcache` / `ShimCache`** | `Amcache.hve`, `SYSTEM` hive | Last-modified / write | Records non-executed files (copies, scans) | Contextual presence corroboration only (*not proof of execution*) |
-| **`SRUM`** | `System32\sru\SRUDB.dat` | Hourly UTC bucket | No exact-second timestamps | Cheap lookup on pre-parsed hourly windows (full ESE parser on roadmap) |
+| **`ShimCache` / `Amcache`** | `SYSTEM` hive (`AppCompatCache`), `Amcache.hve` | Last-modified / write | Records non-executed files (copies, scans) | Contextual presence corroboration only (*presence evidence, not proof of execution*) |
+| **`LNK` & `JumpLists`** | `Recent\*.lnk`, `AutomaticDestinations` | Access / target MACB | Reveals user/shell file access after deletion | Corroborates accessed payloads and shell-level user activity |
+| **`Registry Persistence`** | `Run`/`RunOnce`, `Services`, `Scheduled Tasks` | Key last-write UTC | Survives reboot as stealthy persistence | Triggers `rule-005` persistence findings with MITRE ATT&CK tags (`T1547`, `T1543`, `T1053`) |
+| **`SRUM`** | `System32\sru\SRUDB.dat` | Hourly UTC bucket | No exact-second timestamps | Cheap lookup on pre-parsed hourly windows (hourly UTC granularity preserved) |
 
 ---
 
@@ -105,10 +112,12 @@ TraceGraph by CaspCore operates 100% offline (zero external network calls at run
    Distinguishes deliberate journal deletion/recreation (earliest surviving record starting near `USN 0` significantly after earliest non-meta `$MFT $FN` volume history) and internal USN byte sequence gaps from benign circular rollover (`first_usn >> 0`).
 4. **Detector 4 — Logless Execution & Self-Deleted Binaries (`MITRE T1070.004`, `T1204`):**
    Correlates `Prefetch` execution records lacking matching process-creation telemetry (`EVTX 4688` / `Sysmon 1`) with `$MFT` absence and `$UsnJrnl FILE_DELETE` records to reconstruct deleted tool execution as an `Inference` Ghost Node.
-5. **Causal Graph (`edge.why`), Attack Replay & SQLite Rule Tuning:**
+5. **Detector 5 — Registry Persistence & Scheduled Tasks (`rule-005`, `MITRE T1547`, `T1543`, `T1053`):**
+   Parses offline Windows Registry hives and task definitions via Dissect (`Run`/`RunOnce`, `Services`, and `Scheduled Tasks`) in strictly read-only mode, flagging anomalous persistence entries and mapping them to MITRE ATT&CK techniques.
+6. **Causal Graph (`edge.why`), Attack Replay & SQLite Rule Tuning:**
    Links every Ghost Node to corroborating evidence vertices with explicit edge justifications (`edge.why`), animates connected paths on selection and chronological subgraphs in **Attack Replay**, and persists detector thresholds in SQLite with instant re-analysis (`POST /api/cases/{id}/reanalyze`).
-6. **Deterministic Forensic Reporting (No LLM):**
-   Generates evidence-ID-cited narratives, chronological finding timelines, explicit analytical limitations (`SSD TRIM`, early EventLog termination, unparsed sources), cryptographic hash tables, and chain-of-custody logs exported to standalone HTML and multi-page PDF via pure-Python `fpdf2`.
+7. **Deterministic Forensic Reporting (`PDF`, `JSON`, `CSV`, `HTML` — No LLM):**
+   Generates evidence-ID-cited narratives, chronological finding timelines, MITRE ATT&CK findings, explicit analytical limitations (`SSD TRIM`, early EventLog termination, unparsed sources), cryptographic SHA-256 Chain of Custody tables, and exports 1-click CaspCore-branded reports in **PDF (`fpdf2`)**, **JSON**, **CSV**, and standalone **HTML**.
 
 ---
 
@@ -120,7 +129,7 @@ Full acceptance tables, command outputs, and screenshots across all development 
 |---|---|---|
 | **Detector Synthetic Suites** | $\ge 3$ positive & $\ge 3$ negative cases per detector (4 detectors) | All positive cases detected; 0 false positives on benign copies, circular USN rollover, contiguous logs, and live-OS locked streams |
 | **Python Engine Suite (`pytest`)** | Parsers, SQLite v3, FastAPI/SSE, PDF (`pypdf`), Lab VHD regression | **36 / 36 passed** (`0` failed, `0` skipped) |
-| **Frontend & Honesty Suite** | `tsc --noEmit`, `eslint .`, Vitest across 9 test files | **0** type/lint errors; **23 / 23 tests passed** |
+| **Frontend & Honesty Suite** | `tsc --noEmit`, `eslint .`, Vitest across 10 test files | **0** type errors; **26 / 26 tests passed** |
 | **High-Density Timeline Scaling** | 105,000 synthetic timeline events (`tests/unit/timeline100kPerf.test.tsx`) | **`337 – 702 ms`** initial render via pixel-binned `<canvas>` ($O(W)$ draw complexity) |
 | **Read-Only Evidence Integrity** | Pre-ingest vs. post-ingest SHA-256 on 48.10 MB NTFS lab VHD | **Identical SHA-256** (`B808BBE4521FB8A6FF03BD060D87F9FDA4D7823FBC75CD7FFA6C254BE4999C23`) |
 | **Dissect Count Parity** | Independent Dissect CLI queries vs. TraceGraph SQLite tables | Exact parity: `$MFT` (69 merged entries), `$UsnJrnl` (164), `Prefetch` (3), `EVTX` (2,342) |
@@ -132,7 +141,13 @@ Full acceptance tables, command outputs, and screenshots across all development 
 
 Requires **Node.js 20+**, **Python 3.11+** (recommended via [`uv`](https://docs.astral.sh/uv/)), and **Rust** (optional, only for native Tauri `.exe` builds).
 
-### Option A — One-Command Local Launch (Windows PowerShell)
+### Option A (Recommended) — Standalone Windows Installer (`TraceGraph-Setup.exe`)
+No manual Python, Node.js, or dependency installation required:
+1. Download and run [`TraceGraph-Setup.exe`](TraceGraph-Setup.exe) (`~35.2 MB`).
+2. Installs into `Program Files\TraceGraph`, creates **Desktop** & **Start Menu** shortcuts named `TraceGraph`, and bundles the Tauri v2 desktop app + PyInstaller/Dissect forensic sidecar.
+3. Launch **TraceGraph** directly into the CaspCore splash screen and read-only DFIR workspace.
+
+### Option B — One-Command Local Dev Launch (Windows PowerShell)
 Automatically provisions the isolated Python Dissect engine + frontend and launches **TraceGraph by CaspCore** directly in real forensic mode (`http://127.0.0.1:1420`):
 
 ```powershell
@@ -141,7 +156,7 @@ cd TraceGraph
 .\scripts\start-tracegraph.ps1
 ```
 
-### Option B — Standalone Desktop Application (PyInstaller Sidecar + Tauri)
+### Option C — Manual Build From Source (PyInstaller Sidecar + Tauri)
 ```powershell
 # 1. Install frontend packages
 npm install
@@ -186,7 +201,7 @@ If you reference **TraceGraph by CaspCore** in academic research, DFIR methodolo
   organization = {CaspCore — Cybersecurity Division},
   title        = {TraceGraph by CaspCore: Anti-Forensic Timeline and Ghost Node Reconstruction Workstation},
   year         = {2026},
-  version      = {0.1.0},
+  version      = {1.0.0},
   url          = {https://github.com/MuradxPulsar/TraceGraph},
   license      = {Apache-2.0}
 }

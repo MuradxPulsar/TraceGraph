@@ -47,7 +47,7 @@ def test_graph_corroboration_replay_and_sqlite_rule_reanalysis(tmp_path: Path) -
 
     # 3. Verify Rule Editor thresholds persist in SQLite and affect re-analysis
     rules = client.get("/api/rules", headers=hdr).json()
-    assert len(rules) == 4
+    assert len(rules) == 5
     assert all(r["isRealDetector"] is True for r in rules)
 
     r2 = next(r for r in rules if r["id"] == "rule-002")

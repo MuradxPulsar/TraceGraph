@@ -24,6 +24,7 @@ import type {
   LocalSystemDisk,
   LogIntegrityData,
   ReportData,
+  ReportExportFormat,
   Rule,
   TimelineEvent,
 } from "@/types/forensics";
@@ -237,6 +238,19 @@ export class MockClient implements TraceGraphClient {
     }
     const findings = this.findingsByCase[caseId] ?? [];
     const evList = this.evidenceByCase[caseId] ?? [];
+    const graph = this.graphsByCase[caseId] ?? { nodes: [], edges: [] };
+    const ghostNodes = graph.nodes
+      .filter((n) => n.kind === "inference")
+      .map((n) => ({
+        id: n.id,
+        label: n.label,
+        mitreId: n.mitreId,
+        confidence: n.confidence,
+        windowStart: n.timeWindow.start,
+        windowEnd: n.timeWindow.end,
+        sources: n.sources,
+        summary: n.why ?? n.summary,
+      }));
     const base = createDemoReport(caseObj, findings);
     return Promise.resolve({
       ...base,
@@ -244,6 +258,8 @@ export class MockClient implements TraceGraphClient {
       hostName: caseObj.hostName,
       osVersion: caseObj.osVersion,
       examiner: caseObj.examiner,
+      readOnlyVerified: evList.length > 0 && caseObj.evidenceHash !== "0".repeat(64),
+      ghostNodes,
       citedNarrative: findings.map(
         (f) =>
           `[${f.kind === "inference" ? "Inference" : "Fact"} | confidence=${f.confidence}] Finding ${f.id} (evidence ${evList[0]?.id ?? "ev-demo"}, sources ${f.sources.join(", ")}): ${f.description}`,
@@ -280,7 +296,7 @@ export class MockClient implements TraceGraphClient {
     });
   }
 
-  async exportReport(caseId: string, format: "html" | "pdf"): Promise<Blob> {
+  async exportReport(caseId: string, format: ReportExportFormat): Promise<Blob> {
     const caseObj = this.cases.find((c) => c.id === caseId);
     if (!caseObj) {
       throw new Error(`Case not found: ${caseId}`);
@@ -291,11 +307,57 @@ export class MockClient implements TraceGraphClient {
     const custody = await this.getCustodyLog(caseId);
     if (format === "pdf") {
       return buildSimplePdfBlob(
-        `TraceGraph Report: ${caseObj.name}`,
+        `TraceGraph by CaspCore Report: ${caseObj.name}`,
         formatReportAsTextLines(caseObj, report, findings, evidence, custody),
       );
     }
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${caseObj.name} — TraceGraph Report</title></head><body><h1>${caseObj.name}</h1><p>Host: ${caseObj.hostName} | SHA-256: ${caseObj.evidenceHash}</p><p>${report.executiveSummary}</p><ul>${(report.limitations ?? []).map((l) => `<li>${l}</li>`).join("")}</ul></body></html>`;
+    if (format === "json") {
+      const jsonPayload = JSON.stringify(
+        { generator: "TraceGraph v1.0 by CaspCore", ...report },
+        null,
+        2,
+      );
+      return new Blob([jsonPayload], { type: "application/json;charset=utf-8" });
+    }
+    if (format === "csv") {
+      const csvEscape = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+      const header = [
+        "case_id",
+        "host_name",
+        "evidence_sha256",
+        "finding_id",
+        "kind",
+        "severity",
+        "confidence",
+        "mitre_id",
+        "sources",
+        "window_start",
+        "window_end",
+        "title",
+        "why",
+      ].join(",");
+      const rows = (report.findingsTimeline ?? []).map((f) =>
+        [
+          caseObj.id,
+          caseObj.hostName,
+          caseObj.evidenceHash,
+          f.findingId,
+          f.kind,
+          f.severity,
+          f.confidence,
+          f.mitreId ?? "",
+          f.sources.join(";"),
+          f.windowStart,
+          f.windowEnd,
+          f.title,
+          f.why,
+        ]
+          .map(csvEscape)
+          .join(","),
+      );
+      return new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+    }
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${caseObj.name} — TraceGraph by CaspCore Report</title></head><body><h1>TraceGraph v1.0 by CaspCore — ${caseObj.name}</h1><p>Host: ${caseObj.hostName} | SHA-256: ${caseObj.evidenceHash}</p><p>${report.executiveSummary}</p><ul>${(report.limitations ?? []).map((l) => `<li>${l}</li>`).join("")}</ul></body></html>`;
     return new Blob([html], { type: "text/html;charset=utf-8" });
   }
 

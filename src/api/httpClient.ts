@@ -11,6 +11,7 @@ import type {
   LocalSystemDisk,
   LogIntegrityData,
   ReportData,
+  ReportExportFormat,
   Rule,
   TimelineEvent,
 } from "@/types/forensics";
@@ -266,7 +267,7 @@ export class HttpClient implements TraceGraphClient {
     return this.request<ReportData>(`/api/cases/${encodeURIComponent(caseId)}/report`);
   }
 
-  async exportReport(caseId: string, format: "html" | "pdf"): Promise<Blob> {
+  async exportReport(caseId: string, format: ReportExportFormat): Promise<Blob> {
     const cfg = await this.getConfig();
     const resp = await this.fetchImpl(
       `${cfg.baseUrl}/api/cases/${encodeURIComponent(caseId)}/report/export?format=${format}`,

@@ -1,8 +1,8 @@
 [package]
 name = "tracegraph"
-version = "0.1.0"
-description = "TraceGraph — Digital Forensics & Anti-Forensics Reconstruction"
-authors = ["TraceGraph Contributors"]
+version = "1.0.0"
+description = "TraceGraph by CaspCore — Digital Forensics & Anti-Forensics Reconstruction"
+authors = ["CaspCore"]
 edition = "2021"
 
 [lib]

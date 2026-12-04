@@ -19,6 +19,7 @@ import type {
   InspectorTarget,
   LogIntegrityData,
   ReportData,
+  ReportExportFormat,
   Rule,
   ScreenId,
   TimelineEvent,
@@ -68,7 +69,7 @@ interface TraceState {
     params: Record<string, number | string | boolean>,
   ) => Promise<void>;
   reanalyzeActiveCase: () => Promise<void>;
-  exportActiveReport: (format: "html" | "pdf") => Promise<Blob | null>;
+  exportActiveReport: (format: ReportExportFormat) => Promise<Blob | null>;
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   resetDemo: () => Promise<void>;
   setInspectorOpen: (open: boolean) => void;

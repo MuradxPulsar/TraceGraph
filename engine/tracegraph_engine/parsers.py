@@ -123,6 +123,27 @@ class ParsedSrumNetworkRecord:
 
 
 @dataclass
+class ParsedAccessRecord:
+    artifact: str  # "LNK" | "JumpLists"
+    timestamp: str | None
+    path: str
+    target_path: str = ""
+    arguments: str = ""
+    source_file: str = ""
+
+
+@dataclass
+class ParsedPersistenceRecord:
+    artifact: str  # "RunKeys" | "Services" | "ScheduledTasks"
+    timestamp: str | None
+    name: str
+    command: str
+    location: str
+    user: str = ""
+    enabled: bool = True
+
+
+@dataclass
 class ArtifactSummary:
     artifact: str
     status: str  # "found" | "missing" | "tampered"
@@ -143,6 +164,8 @@ class ParsedImageData:
     evtx_records: list[ParsedEvtxRecord] = field(default_factory=list)
     presence_records: list[ParsedPresenceRecord] = field(default_factory=list)
     srum_records: list[ParsedSrumNetworkRecord] = field(default_factory=list)
+    access_records: list[ParsedAccessRecord] = field(default_factory=list)
+    persistence_records: list[ParsedPersistenceRecord] = field(default_factory=list)
     artifact_summaries: list[ArtifactSummary] = field(default_factory=list)
     is_live_triage: bool = False
 
@@ -495,6 +518,180 @@ def parse_presence_and_srum(
     return summaries, presence_records, srum_records
 
 
+def parse_lnk_and_jumplists(
+    target: Any,
+) -> tuple[list[ArtifactSummary], list[ParsedAccessRecord]]:
+    """Parse Windows LNK shortcuts and JumpList (Automatic/CustomDestinations) access records."""
+    summaries: list[ArtifactSummary] = []
+    records: list[ParsedAccessRecord] = []
+
+    ok_lnk, lnk_recs, _ = _safe_plugin_iter(target, ("lnk",))
+    lnk_items = lnk_recs if ok_lnk else []
+    for rec in lnk_items[:500]:
+        ts = to_utc_iso(
+            getattr(rec, "lnk_mtime", None)
+            or getattr(rec, "target_mtime", None)
+            or getattr(rec, "lnk_ctime", None)
+            or getattr(rec, "lnk_atime", None)
+        )
+        target_path = safe_str(
+            getattr(rec, "lnk_full_path", None)
+            or getattr(rec, "local_base_path", None)
+            or getattr(rec, "lnk_relativepath", None)
+            or getattr(rec, "lnk_name", "")
+        )
+        source_file = safe_str(getattr(rec, "lnk_path", "") or getattr(rec, "lnk_name", ""))
+        args = safe_str(getattr(rec, "lnk_arguments", ""))
+        records.append(
+            ParsedAccessRecord(
+                artifact="LNK",
+                timestamp=ts,
+                path=target_path or source_file,
+                target_path=target_path,
+                arguments=args,
+                source_file=source_file,
+            )
+        )
+    summaries.append(
+        ArtifactSummary(
+            "LNK",
+            "found" if lnk_items else "missing",
+            len(lnk_items),
+            (
+                f"Parsed {len(lnk_items)} Windows LNK shortcut access artifacts."
+                if lnk_items
+                else "No LNK shortcut files found."
+            ),
+        )
+    )
+
+    jl_items: list[Any] = []
+    for sub_method in ("automatic_destination", "custom_destination"):
+        ok_jl, jl_recs, _ = _safe_plugin_iter(target, ("jumplist", sub_method))
+        if ok_jl and jl_recs:
+            jl_items.extend(jl_recs)
+    for rec in jl_items[:500]:
+        ts = to_utc_iso(
+            getattr(rec, "lnk_mtime", None)
+            or getattr(rec, "target_mtime", None)
+            or getattr(rec, "lnk_ctime", None)
+            or getattr(rec, "lnk_atime", None)
+        )
+        target_path = safe_str(
+            getattr(rec, "lnk_full_path", None)
+            or getattr(rec, "local_base_path", None)
+            or getattr(rec, "lnk_relativepath", None)
+            or getattr(rec, "application_name", "")
+        )
+        source_file = safe_str(
+            getattr(rec, "lnk_path", None)
+            or getattr(rec, "application_id", None)
+            or getattr(rec, "application_name", "")
+        )
+        args = safe_str(getattr(rec, "lnk_arguments", ""))
+        records.append(
+            ParsedAccessRecord(
+                artifact="JumpLists",
+                timestamp=ts,
+                path=target_path or source_file,
+                target_path=target_path,
+                arguments=args,
+                source_file=source_file,
+            )
+        )
+    summaries.append(
+        ArtifactSummary(
+            "JumpLists",
+            "found" if jl_items else "missing",
+            len(jl_items),
+            (
+                f"Parsed {len(jl_items)} JumpList (Automatic/CustomDestination) entries."
+                if jl_items
+                else "No JumpList files found."
+            ),
+        )
+    )
+
+    return summaries, records
+
+
+def parse_registry_persistence(
+    target: Any,
+) -> tuple[ArtifactSummary, list[ParsedPersistenceRecord]]:
+    """Parse Registry Run/RunOnce keys, Windows Services, and Scheduled Tasks (read-only)."""
+    records: list[ParsedPersistenceRecord] = []
+
+    ok_rk, rk_recs, _ = _safe_plugin_iter(target, ("runkeys",))
+    rk_count = 0
+    if ok_rk:
+        for rec in rk_recs[:500]:
+            rk_count += 1
+            records.append(
+                ParsedPersistenceRecord(
+                    artifact="RunKeys",
+                    timestamp=to_utc_iso(getattr(rec, "ts", None)),
+                    name=safe_str(getattr(rec, "name", "")),
+                    command=safe_str(getattr(rec, "command", "")),
+                    location=safe_str(getattr(rec, "regf_key_path", None) or getattr(rec, "key", "")),
+                    user=safe_str(getattr(rec, "username", "")),
+                    enabled=True,
+                )
+            )
+
+    ok_svc, svc_recs, _ = _safe_plugin_iter(target, ("services",))
+    svc_count = 0
+    if ok_svc:
+        for rec in svc_recs[:500]:
+            svc_count += 1
+            img = safe_str(getattr(rec, "imagepath", ""))
+            args = safe_str(getattr(rec, "imagepath_args", ""))
+            cmd = f"{img} {args}".strip() if args else img
+            records.append(
+                ParsedPersistenceRecord(
+                    artifact="Services",
+                    timestamp=to_utc_iso(getattr(rec, "ts", None)),
+                    name=safe_str(getattr(rec, "name", None) or getattr(rec, "displayname", "")),
+                    command=cmd or safe_str(getattr(rec, "servicedll", "")),
+                    location=f"HKLM\\SYSTEM\\CurrentControlSet\\Services\\{safe_str(getattr(rec, 'name', ''))}",
+                    user=safe_str(getattr(rec, "objectname", "")),
+                    enabled=safe_int(getattr(rec, "start", 2), 2) != 4,
+                )
+            )
+
+    ok_tsk, tsk_recs, _ = _safe_plugin_iter(target, ("tasks",))
+    tsk_count = 0
+    if ok_tsk:
+        for rec in tsk_recs[:500]:
+            app_name = safe_str(getattr(rec, "app_name", None) or getattr(rec, "command", None) or getattr(rec, "action", ""))
+            task_name = safe_str(getattr(rec, "task_name", None) or getattr(rec, "uri", None) or getattr(rec, "task_path", ""))
+            if not (app_name or task_name):
+                continue
+            tsk_count += 1
+            args = safe_str(getattr(rec, "args", None) or getattr(rec, "arguments", ""))
+            cmd = f"{app_name} {args}".strip() if args else app_name
+            enabled_val = getattr(rec, "enabled", True)
+            enabled = True if enabled_val is None else bool(enabled_val)
+            records.append(
+                ParsedPersistenceRecord(
+                    artifact="ScheduledTasks",
+                    timestamp=to_utc_iso(getattr(rec, "last_run_date", None) or getattr(rec, "date", None)),
+                    name=task_name or app_name,
+                    command=cmd,
+                    location=safe_str(getattr(rec, "task_path", None) or getattr(rec, "uri", "")),
+                    user=safe_str(getattr(rec, "run_as", None) or getattr(rec, "user_id", "")),
+                    enabled=enabled,
+                )
+            )
+
+    total = len(records)
+    note = (
+        f"Parsed {total} persistence artifacts (RunKeys={rk_count}, Services={svc_count}, Tasks={tsk_count})."
+        if total
+        else "No RunKeys, Services, or Scheduled Task persistence entries found."
+    )
+    return ArtifactSummary("Persistence", "found" if total else "missing", total, note), records
+
+
 def parse_forensic_image(
     image_path: Path,
     *,
@@ -550,11 +747,27 @@ def parse_forensic_image(
         evtx_sum, evtx_records = parse_evtx_from_target(target)
 
         if progress_cb:
-            progress_cb("registry", 90, "Inspecting Amcache, ShimCache, SRUM & BAM...")
+            progress_cb("registry", 88, "Inspecting Amcache, ShimCache, SRUM & BAM...")
         extra_sums, presence_recs, srum_recs = parse_presence_and_srum(target)
 
-        # Canonical 8-artifact order matching UI matrix
-        all_sums = [mft_sum, usn_sum, pf_sum, extra_sums[0], extra_sums[1], extra_sums[2], evtx_sum, extra_sums[3]]
+        if progress_cb:
+            progress_cb("persistence", 94, "Parsing LNK, JumpLists, RunKeys, Services & Tasks...")
+        access_sums, access_recs = parse_lnk_and_jumplists(target)
+        persist_sum, persist_recs = parse_registry_persistence(target)
+
+        # Canonical 8-artifact order matching UI matrix + v1.0 access/persistence artifacts
+        all_sums = [
+            mft_sum,
+            usn_sum,
+            pf_sum,
+            extra_sums[0],
+            extra_sums[1],
+            extra_sums[2],
+            evtx_sum,
+            extra_sums[3],
+            *access_sums,
+            persist_sum,
+        ]
 
         if all(s.status == "missing" for s in all_sums) and not mft_entries and not evtx_records:
             raise EvidenceOpenError(
@@ -572,6 +785,8 @@ def parse_forensic_image(
             evtx_records=evtx_records,
             presence_records=presence_recs,
             srum_records=srum_recs,
+            access_records=access_recs,
+            persistence_records=persist_recs,
             artifact_summaries=all_sums,
         )
     finally:

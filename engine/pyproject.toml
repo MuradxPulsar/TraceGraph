@@ -1,10 +1,12 @@
 [project]
 name = "tracegraph-engine"
-version = "0.1.0"
+version = "1.0.0"
 description = "TraceGraph local forensic analysis engine powered by Dissect and FastAPI"
 requires-python = ">=3.11"
 dependencies = [
   "dissect.target>=3.15",
+  "dissect.shellitem>=3.10",
+  "dissect.ole>=3.10",
   "fastapi>=0.115.0",
   "uvicorn>=0.32.0",
   "pydantic>=2.9.0",

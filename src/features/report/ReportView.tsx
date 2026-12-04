@@ -1,5 +1,6 @@
-import { CheckCircle2, Download, FileText, Printer, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Download, FileCode, FileSpreadsheet, FileText, Printer, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useState } from "react";
+import { CaspCoreMark } from "@/components/shared/CaspCoreMark";
 import {
   ConfidenceBadge,
   InferenceBadge,
@@ -10,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTraceStore } from "@/store/useTraceStore";
+import type { ReportExportFormat } from "@/types/forensics";
 
 export function ReportView() {
   const cases = useTraceStore((s) => s.cases);
@@ -22,11 +24,11 @@ export function ReportView() {
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const handleExport = async (format: "PDF" | "HTML") => {
+  const handleExport = async (format: "PDF" | "JSON" | "CSV" | "HTML") => {
     if (!activeCase || !report) return;
     setExporting(true);
     try {
-      const fmt = format.toLowerCase() as "html" | "pdf";
+      const fmt = format.toLowerCase() as ReportExportFormat;
       const blob = await exportActiveReport(fmt);
       if (!blob) return;
       const filename = `TraceGraph_${activeCase.hostName}_Report.${fmt}`;
@@ -73,6 +75,26 @@ export function ReportView() {
           <Button
             size="sm"
             variant="secondary"
+            data-testid="export-json-btn"
+            disabled={exporting}
+            onClick={() => void handleExport("JSON")}
+          >
+            <FileCode className="h-3.5 w-3.5" />
+            Export JSON
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            data-testid="export-csv-btn"
+            disabled={exporting}
+            onClick={() => void handleExport("CSV")}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            Export CSV
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
             data-testid="export-html-btn"
             disabled={exporting}
             onClick={() => void handleExport("HTML")}
@@ -106,9 +128,25 @@ export function ReportView() {
         <Card data-testid="report-preview-card" className="p-2">
           <CardHeader className="border-b border-white/[0.09]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
+                <CaspCoreMark size={20} />
                 <FileText className="h-4 w-4 text-[#2388F5]" />
                 <CardTitle className="text-base">{activeCase.name}</CardTitle>
+                <Badge
+                  variant="neutral"
+                  className="border-[#2388F5]/35 bg-[#2388F5]/10 text-[10px] text-[#60A5FA]"
+                >
+                  TraceGraph v1.0 · by CaspCore
+                </Badge>
+                {report.readOnlyVerified && (
+                  <Badge
+                    variant="verified"
+                    className="text-[10px]"
+                  >
+                    <ShieldCheck className="h-3 w-3" />
+                    Read-Only Verified
+                  </Badge>
+                )}
               </div>
               <span className="text-xs text-[#8B94A7]">
                 Generated: <UtcTimestamp iso={report.generatedAt} />

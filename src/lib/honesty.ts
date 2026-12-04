@@ -85,6 +85,12 @@ export function getArtifactTooltip(source: ArtifactSource): string {
   if (source === "SRUM") {
     return "SRUM: Aggregated in hourly windows (never exact seconds).";
   }
+  if (source === "LNK" || source === "JumpLists") {
+    return `${source}: Windows shortcut/access target and timestamp evidence.`;
+  }
+  if (source === "Persistence") {
+    return "Persistence: Registry Run/RunOnce, Windows Services, and Scheduled Task autorun entries.";
+  }
   return `${source}: Forensic telemetry source.`;
 }
 

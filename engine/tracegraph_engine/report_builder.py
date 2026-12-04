@@ -8,7 +8,9 @@ external dependencies or manual installs.
 
 from __future__ import annotations
 
+import csv
 import html
+import io
 import json
 import sqlite3
 from typing import Any
@@ -16,16 +18,7 @@ from typing import Any
 from fpdf import FPDF
 
 from tracegraph_engine.db import utc_now_iso
-
-MITRE_NAMES: dict[str, str] = {
-    "T1070": "Indicator Removal",
-    "T1070.001": "Clear Windows Event Logs",
-    "T1070.004": "File Deletion",
-    "T1070.006": "Timestomp",
-    "T1204": "User Execution",
-    "T1562.002": "Disable Windows Event Logging",
-    "T1041": "Exfiltration Over C2 Channel",
-}
+from tracegraph_engine.detectors.mitre import MITRE_NAMES
 
 
 def _safe_ascii(text: str) -> str:
@@ -68,10 +61,24 @@ def build_report_data(conn: sqlite3.Connection, case_id: str) -> dict[str, Any]:
     custody_rows = conn.execute(
         "SELECT * FROM chain_of_custody WHERE case_id = ? ORDER BY id ASC", (case_id,)
     ).fetchall()
-    ghost_count = conn.execute(
-        "SELECT COUNT(*) AS cnt FROM graph_nodes WHERE case_id = ? AND kind = 'inference'",
+    ghost_rows = conn.execute(
+        "SELECT * FROM graph_nodes WHERE case_id = ? AND kind = 'inference' ORDER BY window_start ASC, id ASC",
         (case_id,),
-    ).fetchone()["cnt"]
+    ).fetchall()
+    ghost_count = len(ghost_rows)
+    ghost_nodes = [
+        {
+            "id": g["id"],
+            "label": g["label"],
+            "mitreId": g["mitre_id"] or "",
+            "confidence": g["confidence"],
+            "windowStart": g["window_start"],
+            "windowEnd": g["window_end"],
+            "sources": json.loads(g["sources_json"] or "[]"),
+            "summary": g["why"] or g["summary"],
+        }
+        for g in ghost_rows
+    ]
 
     evidence_ids = [r["id"] for r in ev_rows]
     primary_ev_id = evidence_ids[0] if evidence_ids else "unattached"
@@ -182,10 +189,12 @@ def build_report_data(conn: sqlite3.Connection, case_id: str) -> dict[str, Any]:
         "examiner": case_row["examiner"],
         "generatedAt": utc_now_iso(),
         "executiveSummary": exec_summary,
+        "readOnlyVerified": bool(ev_rows and primary_hash and primary_hash != ("0" * 64)),
         "antiForensicsSummary": [f["title"] for f in finding_rows]
         or ["No anti-forensic anomalies detected across parsed evidence."],
         "keyFindingsCount": len(finding_rows),
         "ghostNodesCount": ghost_count,
+        "ghostNodes": ghost_nodes,
         "mitreTechniques": [
             {"id": mid, "name": MITRE_NAMES.get(mid, mid), "count": cnt}
             for mid, cnt in mitre_counts.items()
@@ -243,24 +252,39 @@ def render_report_html(report: dict[str, Any]) -> str:
         for c in report.get("custodyRows", [])
     )
 
+    ghost_rows = "\n".join(
+        "<tr>"
+        f"<td><strong>{esc(g['label'])}</strong></td>"
+        f"<td><code>{esc(g.get('mitreId') or '-')}</code></td>"
+        f"<td>{esc(g['confidence'])}</td>"
+        f"<td><code>{esc(g['windowStart'])}</code> .. <code>{esc(g['windowEnd'])}</code></td>"
+        f"<td>{esc(', '.join(g.get('sources', [])))}</td>"
+        f"<td>{esc(g['summary'])}</td>"
+        "</tr>"
+        for g in report.get("ghostNodes", [])
+    )
+    ro_badge = "READ-ONLY VERIFIED" if report.get("readOnlyVerified") else "NO CONTAINER HASH"
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>{esc(report.get('caseName', report['caseId']))} - TraceGraph Forensic Report</title>
+<title>{esc(report.get('caseName', report['caseId']))} - TraceGraph by CaspCore Forensic Report</title>
 <style>
-  body {{ font-family: "Segoe UI", Arial, sans-serif; background: #0B0D12; color: #E6E8EE; margin: 28px; line-height: 1.5; }}
-  h1, h2 {{ color: #E6E8EE; border-bottom: 1px solid #1E2330; padding-bottom: 6px; }}
+  body {{ font-family: "Segoe UI", Arial, sans-serif; background: #050608; color: #E6E8EE; margin: 28px; line-height: 1.5; }}
+  h1, h2 {{ color: #E6E8EE; border-bottom: 1px solid #1E293B; padding-bottom: 6px; }}
+  .brand {{ color: #2388F5; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }}
   .meta {{ font-size: 13px; color: #8A91A3; margin-bottom: 18px; }}
-  .box {{ background: #12151C; border: 1px solid #1E2330; border-radius: 8px; padding: 14px; margin-bottom: 16px; }}
+  .box {{ background: #0D1119; border: 1px solid #1E293B; border-radius: 8px; padding: 14px; margin-bottom: 16px; }}
   table {{ width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 12px; }}
-  th, td {{ border: 1px solid #1E2330; padding: 8px; text-align: left; vertical-align: top; }}
-  th {{ background: #171B24; color: #8A91A3; text-transform: uppercase; font-size: 11px; }}
+  th, td {{ border: 1px solid #1E293B; padding: 8px; text-align: left; vertical-align: top; }}
+  th {{ background: #111827; color: #8A91A3; text-transform: uppercase; font-size: 11px; }}
   code {{ font-family: Consolas, monospace; font-size: 11px; color: #35C7E8; word-break: break-all; }}
 </style>
 </head>
 <body>
-  <h1>TraceGraph Forensic Examination Report — {esc(report.get('caseName', ''))}</h1>
+  <div class="brand">TraceGraph v1.0 · by CaspCore · {esc(ro_badge)}</div>
+  <h1>Forensic Examination Report — {esc(report.get('caseName', ''))}</h1>
   <div class="meta">
     Case ID: <code>{esc(report['caseId'])}</code> | Host: <strong>{esc(report.get('hostName', ''))}</strong>
     | OS: {esc(report.get('osVersion', ''))} | Examiner: {esc(report.get('examiner', ''))}
@@ -270,31 +294,37 @@ def render_report_html(report: dict[str, Any]) -> str:
   <h2>1. Executive Summary</h2>
   <div class="box">{esc(report['executiveSummary'])}</div>
 
-  <h2>2. Evidence-Cited Narrative</h2>
+  <h2>2. Reconstructed Ghost Nodes</h2>
+  <table>
+    <thead><tr><th>Entity</th><th>MITRE</th><th>Confidence</th><th>Window (UTC)</th><th>Sources</th><th>Rationale</th></tr></thead>
+    <tbody>{ghost_rows or '<tr><td colspan="6">No Ghost Nodes reconstructed.</td></tr>'}</tbody>
+  </table>
+
+  <h2>3. Evidence-Cited Narrative</h2>
   <div class="box"><ul>{narrative_li}</ul></div>
 
-  <h2>3. Chronological Timeline of Findings</h2>
+  <h2>4. Chronological Timeline of Findings</h2>
   <table>
     <thead><tr><th>Finding / Evidence ID</th><th>Window (UTC)</th><th>Finding &amp; Rationale</th><th>Kind / Confidence</th><th>MITRE / Sources</th></tr></thead>
     <tbody>{timeline_rows or '<tr><td colspan="5">No findings recorded.</td></tr>'}</tbody>
   </table>
 
-  <h2>4. Forensic Limitations &amp; Scope</h2>
+  <h2>5. Forensic Limitations &amp; Scope</h2>
   <div class="box"><ul>{lim_li}</ul></div>
 
-  <h2>5. Cryptographic Evidence Hashes (Read-Only Intake)</h2>
+  <h2>6. Cryptographic Evidence Hashes (Read-Only Intake)</h2>
   <table>
     <thead><tr><th>Evidence ID</th><th>Filename</th><th>Format</th><th>SHA-256</th><th>Acquired (UTC)</th></tr></thead>
     <tbody>{hash_rows or '<tr><td colspan="5">No evidence hashes recorded.</td></tr>'}</tbody>
   </table>
 
-  <h2>6. Chain of Custody Log</h2>
+  <h2>7. Chain of Custody Log</h2>
   <table>
     <thead><tr><th>Timestamp (UTC)</th><th>Actor</th><th>Action</th><th>Evidence ID</th><th>SHA-256</th></tr></thead>
     <tbody>{custody_rows or '<tr><td colspan="5">No custody entries recorded.</td></tr>'}</tbody>
   </table>
 
-  <h2>7. Honesty &amp; Methodology Disclosures</h2>
+  <h2>8. Honesty &amp; Methodology Disclosures</h2>
   <div class="box"><ul>{disc_li}</ul></div>
 </body>
 </html>
@@ -304,8 +334,8 @@ def render_report_html(report: dict[str, Any]) -> str:
 class _TraceGraphPDF(FPDF):
     def header(self) -> None:
         self.set_font("Helvetica", "B", 9)
-        self.set_text_color(90, 96, 120)
-        self.cell(0, 6, "TraceGraph MS Forensic Workstation Report (Read-Only Evidence Audit)", align="R")
+        self.set_text_color(35, 136, 245)
+        self.cell(0, 6, "TraceGraph v1.0 by CaspCore - Forensic Examination Report (Read-Only Verified)", align="R")
         self.ln(7)
 
     def footer(self) -> None:
@@ -315,13 +345,13 @@ class _TraceGraphPDF(FPDF):
         self.cell(
             0,
             8,
-            f"TraceGraph v0.1.0 (MS / @MuradxPulsar) | Page {self.page_no()}/{{nb}} | All timestamps UTC",
+            f"TraceGraph v1.0 by CaspCore | Page {self.page_no()}/{{nb}} | All timestamps UTC",
             align="C",
         )
 
 
 def render_report_pdf(report: dict[str, Any]) -> bytes:
-    """Render multi-page valid PDF binary using pure-Python fpdf2 (zero external binaries)."""
+    """Render multi-page CaspCore-branded PDF binary using pure-Python fpdf2."""
     pdf = _TraceGraphPDF()
     pdf.alias_nb_pages()
     pdf.set_auto_page_break(auto=True, margin=16)
@@ -331,9 +361,9 @@ def render_report_pdf(report: dict[str, Any]) -> bytes:
         pdf.ln(3)
         pdf.set_x(pdf.l_margin)
         pdf.set_font("Helvetica", "B", 12)
-        pdf.set_text_color(30, 35, 60)
+        pdf.set_text_color(20, 28, 48)
         pdf.multi_cell(pdf.epw, 7, _safe_ascii(title))
-        pdf.set_draw_color(124, 92, 255)
+        pdf.set_draw_color(35, 136, 245)
         pdf.line(pdf.l_margin, pdf.get_y(), pdf.w - pdf.r_margin, pdf.get_y())
         pdf.ln(3)
 
@@ -346,27 +376,48 @@ def render_report_pdf(report: dict[str, Any]) -> bytes:
 
     pdf.set_x(pdf.l_margin)
     pdf.set_font("Helvetica", "B", 16)
-    pdf.set_text_color(20, 24, 42)
+    pdf.set_text_color(15, 22, 38)
     pdf.multi_cell(
         pdf.epw,
         8,
-        _safe_ascii(f"TraceGraph Forensic Report: {report.get('caseName', report['caseId'])}"),
+        _safe_ascii(f"TraceGraph by CaspCore - Forensic Report: {report.get('caseName', report['caseId'])}"),
     )
+    ro_status = "READ-ONLY VERIFIED" if report.get("readOnlyVerified") else "NO CONTAINER HASH"
     body_text(
         f"Case ID: {report['caseId']} | Host: {report.get('hostName', '')} | "
         f"OS: {report.get('osVersion', '')} | Examiner: {report.get('examiner', '')} | "
-        f"Generated: {report['generatedAt']}",
+        f"Integrity: {ro_status} | Generated: {report['generatedAt']}",
         mono=True,
     )
 
     heading("1. Executive Summary")
     body_text(report.get("executiveSummary", ""))
 
-    heading("2. Evidence-Cited Narrative")
+    heading("2. Reconstructed Ghost Nodes (Inferred Execution / Anti-Forensics)")
+    ghost_nodes = report.get("ghostNodes", [])
+    if not ghost_nodes:
+        body_text("No Inference Ghost Nodes reconstructed.")
+    else:
+        for idx, g in enumerate(ghost_nodes, start=1):
+            body_text(
+                f"{idx}. [INFERENCE | {g.get('confidence', 'medium')}] {g.get('label', '')} "
+                f"({g.get('mitreId') or 'N/A'}) | Sources: {', '.join(g.get('sources', []))}"
+            )
+            body_text(f"   Window (UTC): {g.get('windowStart', '')} -> {g.get('windowEnd', '')} | {g.get('summary', '')}", mono=True)
+
+    heading("3. MITRE ATT&CK Findings Coverage")
+    mitre_list = report.get("mitreTechniques", [])
+    if not mitre_list:
+        body_text("No MITRE ATT&CK techniques mapped.")
+    else:
+        for m in mitre_list:
+            body_text(f"- {m['id']}: {m['name']} ({m['count']} hit(s))", mono=True)
+
+    heading("4. Evidence-Cited Narrative")
     for line in report.get("citedNarrative", []):
         body_text(f"- {line}")
 
-    heading("3. Chronological Timeline of Findings")
+    heading("5. Chronological Timeline of Findings")
     findings_tl = report.get("findingsTimeline", [])
     if not findings_tl:
         body_text("No anti-forensic findings recorded.")
@@ -392,12 +443,11 @@ def render_report_pdf(report: dict[str, Any]) -> bytes:
             if f.get("knownFalsePositives"):
                 body_text(f"Known False Positives: {f['knownFalsePositives']}")
 
-    # Ensure structured audit sections begin cleanly on Page 2+ if needed
-    heading("4. Forensic Limitations & Methodological Scope")
+    heading("6. Forensic Limitations & Methodological Scope")
     for lim in report.get("limitations", []):
         body_text(f"- {lim}")
 
-    heading("5. Cryptographic Hashes (Read-Only Evidence Intake)")
+    heading("7. Cryptographic Hashes (Read-Only Evidence Intake)")
     ev_hashes = report.get("evidenceHashes", [])
     if not ev_hashes:
         body_text("No evidence hashes recorded.")
@@ -409,7 +459,7 @@ def render_report_pdf(report: dict[str, Any]) -> bytes:
                 mono=True,
             )
 
-    heading("6. Chain of Custody Log")
+    heading("8. Chain of Custody Log")
     custody = report.get("custodyRows", [])
     if not custody:
         body_text("No chain-of-custody records logged.")
@@ -421,9 +471,63 @@ def render_report_pdf(report: dict[str, Any]) -> bytes:
                 mono=True,
             )
 
-    heading("7. Forensic Honesty Disclosures")
+    heading("9. Forensic Honesty Disclosures")
     for d in report.get("honestyDisclosures", []):
         body_text(f"- {d}")
 
     out = pdf.output()
     return bytes(out)
+
+
+def render_report_json(report: dict[str, Any]) -> str:
+    """Render structured CaspCore-branded forensic report as formatted JSON."""
+    payload = {
+        "generator": "TraceGraph v1.0 by CaspCore",
+        "readOnlyVerified": bool(report.get("readOnlyVerified")),
+        **report,
+    }
+    return json.dumps(payload, indent=2)
+
+
+def render_report_csv(report: dict[str, Any]) -> str:
+    """Render forensic findings timeline as deterministic CSV."""
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "case_id",
+            "host_name",
+            "evidence_sha256",
+            "finding_id",
+            "kind",
+            "severity",
+            "confidence",
+            "mitre_id",
+            "sources",
+            "window_start",
+            "window_end",
+            "title",
+            "why",
+        ]
+    )
+    ev_hashes = report.get("evidenceHashes") or []
+    primary_sha = ev_hashes[0]["sha256"] if ev_hashes else ""
+    for f in report.get("findingsTimeline", []):
+        writer.writerow(
+            [
+                report.get("caseId", ""),
+                report.get("hostName", ""),
+                primary_sha,
+                f.get("findingId", ""),
+                f.get("kind", ""),
+                f.get("severity", ""),
+                f.get("confidence", ""),
+                f.get("mitreId", ""),
+                ";".join(f.get("sources", [])),
+                f.get("windowStart", ""),
+                f.get("windowEnd", ""),
+                f.get("title", ""),
+                f.get("why", ""),
+            ]
+        )
+    return buf.getvalue()

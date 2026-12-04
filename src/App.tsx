@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { LaunchSplash } from "@/components/shared/LaunchSplash";
 import { Button } from "@/components/ui/button";
 import { CaseManagerView } from "@/features/cases/CaseManagerView";
 import { EvidenceWizardView } from "@/features/evidence/EvidenceWizardView";
@@ -18,6 +19,7 @@ export function App() {
   const activeScreen = useTraceStore((s) => s.activeScreen);
   const error = useTraceStore((s) => s.error);
   const clearError = useTraceStore((s) => s.clearError);
+  const [showSplash, setShowSplash] = useState(() => import.meta.env.MODE !== "test");
 
   useEffect(() => {
     void initialize();
@@ -49,7 +51,9 @@ export function App() {
   };
 
   return (
-    <AppShell>
+    <>
+      {showSplash && <LaunchSplash onComplete={() => setShowSplash(false)} />}
+      <AppShell>
       {error && (
         <div
           role="alert"
@@ -69,6 +73,7 @@ export function App() {
       )}
       {renderScreen()}
     </AppShell>
+    </>
   );
 }
 

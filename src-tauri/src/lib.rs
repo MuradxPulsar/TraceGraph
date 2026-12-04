@@ -221,7 +221,7 @@ fn spawn_sidecar() -> Result<ManagedSidecar, String> {
     #[cfg(windows)]
     let job = attach_kill_on_close_job(&child);
 
-    if let Err(err) = wait_for_health(&mut child, port, Duration::from_secs(25)) {
+    if let Err(err) = wait_for_health(&mut child, port, Duration::from_secs(60)) {
         let _ = child.kill();
         let _ = child.wait();
         return Err(err);

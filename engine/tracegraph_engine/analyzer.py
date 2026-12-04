@@ -10,6 +10,8 @@ from tracegraph_engine.db import utc_now_iso
 from tracegraph_engine.detectors.common import load_detector_configs
 from tracegraph_engine.detectors.log_gap import detect_log_gaps
 from tracegraph_engine.detectors.logless_exec import detect_logless_execution
+from tracegraph_engine.detectors.mitre import classify_suspicious_command
+from tracegraph_engine.detectors.persistence import detect_persistence
 from tracegraph_engine.detectors.timestomp import detect_timestomps
 from tracegraph_engine.detectors.usn_reset import detect_usn_reset
 from tracegraph_engine.graph_builder import enrich_corroborated_graph
@@ -33,6 +35,8 @@ def correlate_and_store(
         "usn_records",
         "prefetch",
         "evtx_records",
+        "access_records",
+        "persistence_records",
         "events",
         "graph_nodes",
         "graph_edges",
@@ -125,6 +129,28 @@ def correlate_and_store(
                 json.dumps(e.raw),
             )
             for e in parsed.evtx_records
+        ],
+    )
+
+    conn.executemany(
+        """
+        INSERT INTO access_records (case_id, evidence_id, artifact, timestamp, path, target_path, arguments, source_file)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            (case_id, evidence_id, a.artifact, a.timestamp, a.path, a.target_path, a.arguments, a.source_file)
+            for a in parsed.access_records
+        ],
+    )
+
+    conn.executemany(
+        """
+        INSERT INTO persistence_records (case_id, evidence_id, artifact, timestamp, name, command, location, user, enabled)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            (case_id, evidence_id, p.artifact, p.timestamp, p.name, p.command, p.location, p.user, int(p.enabled))
+            for p in parsed.persistence_records
         ],
     )
 
@@ -343,6 +369,9 @@ def correlate_and_store(
         is_clear = ev.event_id in (1102, 104)
         if idx < 250 or is_clear:
             ts = ev.timestamp or fallback_ts
+            cmd_text = f"{ev.raw.get('ProcessName', '')} {ev.raw.get('NewProcessName', '')} {ev.raw.get('CommandLine', '')}".strip()
+            cmd_mitre, _ = classify_suspicious_command(cmd_text) if not is_clear else (None, None)
+            mitre_id = "T1070.001" if is_clear else cmd_mitre
             events.append(
                 {
                     "id": f"{case_id}-evtx-{idx}",
@@ -353,19 +382,84 @@ def correlate_and_store(
                     "confidence": "high",
                     "window_start": ts,
                     "window_end": ts,
-                    "mitre_id": "T1070.001" if is_clear else None,
+                    "mitre_id": mitre_id,
                     "title": f"{ev.channel} Event ID {ev.event_id}" + (" (LOG CLEARED)" if is_clear else ""),
                     "summary": f"Provider {ev.provider_name} · EventRecordID {ev.event_record_id}",
                     "process_name": ev.raw.get("ProcessName") or ev.raw.get("NewProcessName"),
                     "file_path": ev.source_file,
                     "is_tamper": int(is_clear),
-                    "is_benign": int(not is_clear),
+                    "is_benign": int(not is_clear and mitre_id is None),
                     "granularity": "exact",
                     "event_record_id": ev.event_record_id,
                     "event_id": ev.event_id,
                     "details": ev.raw,
                 }
             )
+
+    # LNK & JumpLists access events
+    for idx, acc in enumerate(parsed.access_records[:150]):
+        ts = acc.timestamp or fallback_ts
+        target = acc.target_path or acc.path
+        cmd_mitre, _ = classify_suspicious_command(f"{target} {acc.arguments}")
+        events.append(
+            {
+                "id": f"{case_id}-acc-{idx}",
+                "timestamp": ts,
+                "lane": acc.artifact,
+                "sources": [acc.artifact],
+                "kind": "fact",
+                "confidence": "high",
+                "window_start": ts,
+                "window_end": ts,
+                "mitre_id": cmd_mitre,
+                "title": f"{acc.artifact} access: {Path(target.replace('\\', '/')).name or target}",
+                "summary": f"{acc.artifact} recorded access to {target}" + (f" ({acc.arguments})" if acc.arguments else ""),
+                "process_name": Path(target.replace("\\", "/")).name or None,
+                "file_path": target,
+                "is_tamper": 0,
+                "is_benign": int(cmd_mitre is None),
+                "granularity": "exact",
+                "details": {"artifact": acc.artifact, "sourceFile": acc.source_file, "arguments": acc.arguments},
+            }
+        )
+
+    # Registry Persistence timeline events (RunKeys, Services, Scheduled Tasks)
+    for idx, pr in enumerate(parsed.persistence_records[:150]):
+        ts = pr.timestamp or fallback_ts
+        cmd_mitre, _ = classify_suspicious_command(f"{pr.command} {pr.location}")
+        events.append(
+            {
+                "id": f"{case_id}-per-{idx}",
+                "timestamp": ts,
+                "lane": "Persistence",
+                "sources": ["Persistence"],
+                "kind": "fact",
+                "confidence": "high",
+                "window_start": ts,
+                "window_end": ts,
+                "mitre_id": cmd_mitre,
+                "title": f"{pr.artifact}: {pr.name}",
+                "summary": f"{pr.command} ({pr.location})",
+                "process_name": Path(pr.command.split(" ")[0].replace("\\", "/")).name if pr.command else pr.name,
+                "file_path": pr.location or pr.command,
+                "is_tamper": 0,
+                "is_benign": int(cmd_mitre is None),
+                "granularity": "exact",
+                "details": {"artifact": pr.artifact, "command": pr.command, "user": pr.user, "enabled": pr.enabled},
+            }
+        )
+
+    persist_res = detect_persistence(
+        case_id=case_id,
+        host_node_id=host_node_id,
+        parsed=parsed,
+        fallback_ts=fallback_ts,
+        config=detector_configs.get("rule-005"),
+    )
+    events.extend(persist_res.events)
+    nodes.extend(persist_res.nodes)
+    edges.extend(persist_res.edges)
+    findings.extend(persist_res.findings)
 
     log_gap_res = detect_log_gaps(
         case_id=case_id,
@@ -580,6 +674,8 @@ def correlate_and_store(
         "usn_count": len(parsed.usn_records),
         "prefetch_count": len(parsed.prefetch_records),
         "evtx_count": len(parsed.evtx_records),
+        "access_count": len(parsed.access_records),
+        "persistence_count": len(parsed.persistence_records),
         "events_count": len(events),
         "ghost_nodes": total_ghost_nodes,
         "findings_count": len(findings),

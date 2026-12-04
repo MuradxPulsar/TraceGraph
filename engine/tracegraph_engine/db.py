@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 DEFAULT_RULES = [
     {
@@ -105,6 +105,29 @@ DEFAULT_RULES = [
             "  - prefetch_present == true\n"
             "  - evtx_4688_or_sysmon1_present == false\n"
             "  - mft_absent or usn_file_delete"
+        ),
+    },
+    {
+        "id": "rule-005",
+        "name": "Registry RunKeys, Services & Scheduled Task Persistence",
+        "description": "Flags suspicious Run/RunOnce keys, Windows Services, Scheduled Tasks, and LNK/JumpList entries invoking script interpreters or user-writable staging paths.",
+        "enabled": 1,
+        "severity": "high",
+        "mitre_id": "T1547.001",
+        "sources": ["Persistence", "LNK", "JumpLists"],
+        "language": "yaml",
+        "is_real_detector": 1,
+        "params": {
+            "flagUserWritablePaths": 1,
+            "flagScriptInterpreters": 1,
+        },
+        "code": (
+            "title: Registry Persistence & LNK/JumpList Staging\n"
+            "id: tg-rule-005\n"
+            "severity: high\n"
+            "mitre: T1547.001 / T1543.003 / T1053.005 / T1059\n"
+            "logic:\n"
+            "  persistence_command in [temp, appdata, programdata, powershell, cmd, mshta]"
         ),
     },
 ]
@@ -411,6 +434,8 @@ class Database:
                 self._apply_migration_v2(conn, now)
             if 3 not in applied:
                 self._apply_migration_v3(conn, now)
+            if 4 not in applied:
+                self._apply_migration_v4(conn, now)
             self._seed_defaults(conn, now)
 
     def _ensure_column(
@@ -454,10 +479,47 @@ class Database:
             (now,),
         )
 
+    def _apply_migration_v4(self, conn: sqlite3.Connection, now: str) -> None:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS access_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+                evidence_id TEXT NOT NULL REFERENCES evidence(id) ON DELETE CASCADE,
+                artifact TEXT NOT NULL,
+                timestamp TEXT,
+                path TEXT NOT NULL,
+                target_path TEXT NOT NULL DEFAULT '',
+                arguments TEXT NOT NULL DEFAULT '',
+                source_file TEXT NOT NULL DEFAULT ''
+            );
+
+            CREATE TABLE IF NOT EXISTS persistence_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+                evidence_id TEXT NOT NULL REFERENCES evidence(id) ON DELETE CASCADE,
+                artifact TEXT NOT NULL,
+                timestamp TEXT,
+                name TEXT NOT NULL,
+                command TEXT NOT NULL DEFAULT '',
+                location TEXT NOT NULL DEFAULT '',
+                user TEXT NOT NULL DEFAULT '',
+                enabled INTEGER NOT NULL DEFAULT 1
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_access_case_ts ON access_records(case_id, timestamp);
+            CREATE INDEX IF NOT EXISTS idx_persist_case_ts ON persistence_records(case_id, timestamp);
+            """
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (4, ?)",
+            (now,),
+        )
+
     def _seed_defaults(self, conn: sqlite3.Connection, now: str) -> None:
-        existing_rules = conn.execute("SELECT COUNT(*) AS cnt FROM rules").fetchone()["cnt"]
-        if existing_rules == 0:
-            for r in DEFAULT_RULES:
+        for r in DEFAULT_RULES:
+            exists = conn.execute("SELECT 1 FROM rules WHERE id = ?", (r["id"],)).fetchone()
+            if exists is None:
                 conn.execute(
                     """
                     INSERT INTO rules (

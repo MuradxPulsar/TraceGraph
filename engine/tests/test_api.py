@@ -63,7 +63,7 @@ def test_api_auth_and_full_ingest_pipeline(tmp_path: Path) -> None:
     # Verify normalized endpoints return real parsed data
     evidence = client.get(f"/api/cases/{case_id}/evidence", headers=headers).json()
     assert len(evidence) == 1
-    assert len(evidence[0]["detectedArtifacts"]) == 8
+    assert len(evidence[0]["detectedArtifacts"]) == 11
 
     timeline = client.get(f"/api/cases/{case_id}/timeline", headers=headers).json()
     assert len(timeline) > 0

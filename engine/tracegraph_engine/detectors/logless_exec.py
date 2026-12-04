@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from tracegraph_engine.detectors.common import DetectorRuleConfig, compute_confidence
+from tracegraph_engine.detectors.mitre import classify_suspicious_command
 from tracegraph_engine.parsers import (
     PRESENCE_EVIDENCE_NOTE,
     ParsedImageData,
@@ -147,7 +148,15 @@ def detect_logless_execution(
         result.ghost_count += 1
         ghost_node_id = f"node-ghost-{case_id}-{idx}"
         ghost_evt_id = f"{case_id}-ghost-{idx}"
-        mitre_id = "T1070.004" if is_deleted else "T1204"
+        cmd_mitre, _ = classify_suspicious_command(pf.filename)
+        if is_deleted:
+            mitre_id = "T1070.004"
+            mitre_tags = ["T1070.004"]
+            if cmd_mitre and cmd_mitre not in mitre_tags:
+                mitre_tags.append(cmd_mitre)
+        else:
+            mitre_id = cmd_mitre or "T1204"
+            mitre_tags = [mitre_id]
         status_label = "DELETED" if is_deleted else "ON_DISK_NO_4688"
 
         why_parts = [
@@ -198,6 +207,7 @@ def detect_logless_execution(
                     "statusOnDisk": status_label,
                     "missingEvtx4688": is_logless,
                     "usnDeleteCount": len(usn_dels),
+                    "mitreTags": mitre_tags,
                 },
             }
         )

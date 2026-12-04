@@ -17,9 +17,11 @@ from typing import Any
 from tracegraph_engine.detectors.common import compute_confidence
 from tracegraph_engine.parsers import (
     ArtifactSummary,
+    ParsedAccessRecord,
     ParsedEvtxRecord,
     ParsedImageData,
     ParsedMftEntry,
+    ParsedPersistenceRecord,
     ParsedPrefetchRecord,
     ParsedUsnRecord,
 )
@@ -273,6 +275,8 @@ def reconstruct_parsed_from_db(conn: sqlite3.Connection, case_id: str) -> Parsed
     ).fetchall()
     pf_rows = conn.execute("SELECT * FROM prefetch WHERE case_id = ?", (case_id,)).fetchall()
     evtx_rows = conn.execute("SELECT * FROM evtx_records WHERE case_id = ?", (case_id,)).fetchall()
+    acc_rows = conn.execute("SELECT * FROM access_records WHERE case_id = ?", (case_id,)).fetchall()
+    per_rows = conn.execute("SELECT * FROM persistence_records WHERE case_id = ?", (case_id,)).fetchall()
 
     mft_entries = [
         ParsedMftEntry(
@@ -329,6 +333,29 @@ def reconstruct_parsed_from_db(conn: sqlite3.Connection, case_id: str) -> Parsed
         )
         for r in evtx_rows
     ]
+    access_records = [
+        ParsedAccessRecord(
+            artifact=r["artifact"],
+            timestamp=r["timestamp"],
+            path=r["path"],
+            target_path=r["target_path"],
+            arguments=r["arguments"],
+            source_file=r["source_file"],
+        )
+        for r in acc_rows
+    ]
+    persistence_records = [
+        ParsedPersistenceRecord(
+            artifact=r["artifact"],
+            timestamp=r["timestamp"],
+            name=r["name"],
+            command=r["command"],
+            location=r["location"],
+            user=r["user"],
+            enabled=bool(r["enabled"]),
+        )
+        for r in per_rows
+    ]
 
     usn_ts = [u.timestamp for u in usn_records if u.timestamp]
     usn_first_ts = min(usn_ts) if usn_ts else None
@@ -343,5 +370,7 @@ def reconstruct_parsed_from_db(conn: sqlite3.Connection, case_id: str) -> Parsed
         usn_first_usn=usn_first_usn,
         prefetch_records=prefetch_records,
         evtx_records=evtx_records,
+        access_records=access_records,
+        persistence_records=persistence_records,
         artifact_summaries=[ArtifactSummary("MFT", "found" if mft_entries else "missing", len(mft_entries), "")],
     )

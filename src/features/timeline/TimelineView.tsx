@@ -39,6 +39,9 @@ const TIMELINE_LANES: ArtifactSource[] = [
   "Amcache",
   "ShimCache",
   "SRUM",
+  "LNK",
+  "JumpLists",
+  "Persistence",
 ];
 
 const LANE_HEIGHT = 44;

@@ -35,6 +35,9 @@ export function TopCaseBar({ activeCase, inspectorOpen, onToggleInspector }: Top
   };
 
   const isTampered = activeCase?.integrityStatus === "tampering-detected";
+  const hasRealHash = Boolean(
+    activeCase?.evidenceHash && !/^0+$/.test(activeCase.evidenceHash),
+  );
 
   return (
     <header className="flex h-[60px] shrink-0 items-center justify-between border-b border-white/[0.09] bg-[#080B10]/95 px-6 backdrop-blur-md">
@@ -80,6 +83,17 @@ export function TopCaseBar({ activeCase, inspectorOpen, onToggleInspector }: Top
                 {activeCase.evidenceHash}
               </TooltipContent>
             </Tooltip>
+
+            {hasRealHash && (
+              <Badge
+                variant="info"
+                data-testid="topbar-readonly-badge"
+                className="hidden shrink-0 border-[#2388F5]/40 bg-[#2388F5]/10 text-[#60A5FA] sm:inline-flex"
+              >
+                <ShieldCheck className="h-3 w-3 text-[#2388F5]" />
+                Read-Only Verified
+              </Badge>
+            )}
 
             {isTampered ? (
               <Badge

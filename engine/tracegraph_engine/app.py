@@ -21,7 +21,9 @@ from tracegraph_engine.graph_builder import (
 from tracegraph_engine.jobs import JobManager
 from tracegraph_engine.report_builder import (
     build_report_data,
+    render_report_csv,
     render_report_html,
+    render_report_json,
     render_report_pdf,
 )
 from tracegraph_engine.system_disks import list_local_disks
@@ -475,7 +477,7 @@ def create_app(
     @app.get("/api/cases/{case_id}/report/export", dependencies=[Depends(require_auth)])
     def export_report(
         case_id: str,
-        format: str = Query(default="html", pattern="^(html|pdf)$"),
+        format: str = Query(default="html", pattern="^(html|pdf|json|csv)$"),
     ) -> Response:
         with db.session() as conn:
             _ensure_case_exists(conn, case_id)
@@ -488,6 +490,24 @@ def create_app(
                 media_type="application/pdf",
                 headers={
                     "Content-Disposition": f'attachment; filename="TraceGraph_{host}_Report.pdf"'
+                },
+            )
+        if format == "json":
+            json_doc = render_report_json(report)
+            return Response(
+                content=json_doc,
+                media_type="application/json; charset=utf-8",
+                headers={
+                    "Content-Disposition": f'attachment; filename="TraceGraph_{host}_Report.json"'
+                },
+            )
+        if format == "csv":
+            csv_doc = render_report_csv(report)
+            return Response(
+                content=csv_doc,
+                media_type="text/csv; charset=utf-8",
+                headers={
+                    "Content-Disposition": f'attachment; filename="TraceGraph_{host}_Report.csv"'
                 },
             )
         html_doc = render_report_html(report)
