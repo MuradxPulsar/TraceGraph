@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { apiClient } from "@/api/client";
+import { CaspCoreLoadingOverlay } from "@/components/shared/CaspCoreLoadingOverlay";
 import { UtcTimestamp } from "@/components/shared/HonestyBadges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -402,6 +403,33 @@ export function EvidenceWizardView() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
+      <CaspCoreLoadingOverlay
+        visible={realIngesting || scanState === "hashing"}
+        label={
+          realIngesting
+            ? (realJob?.message ?? "Disk və sübutlar skan edilir...")
+            : "SHA-256 hesablanır..."
+        }
+        sublabel={
+          realIngesting
+            ? "Read-only Dissect forensic ingestion"
+            : "Computing Chain of Custody cryptographic digest"
+        }
+        progress={realIngesting ? realJob?.progress : hashProgress}
+        action={
+          realIngesting ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="tamper"
+              data-testid="overlay-cancel-ingest-btn"
+              onClick={() => void handleCancelRealIngest()}
+            >
+              Dayandır
+            </Button>
+          ) : undefined
+        }
+      />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-1 flex items-center gap-2">

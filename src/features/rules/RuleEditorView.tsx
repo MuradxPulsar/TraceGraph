@@ -1,5 +1,6 @@
 import { CheckCircle2, Code2, Save, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
+import { CaspCoreLoadingOverlay } from "@/components/shared/CaspCoreLoadingOverlay";
 import { ArtifactSourcePill, UtcTimestamp } from "@/components/shared/HonestyBadges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,6 +73,11 @@ export function RuleEditorView() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
+      <CaspCoreLoadingOverlay
+        visible={reanalyzing}
+        label="Qaydalar yenidən təhlil edilir..."
+        sublabel="Re-correlating forensic artifacts & Ghost Nodes"
+      />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-1 flex items-center gap-2">
