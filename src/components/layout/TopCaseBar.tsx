@@ -1,12 +1,14 @@
 import {
   Check,
   Copy,
+  Maximize2,
+  Minimize2,
   PanelRightClose,
   PanelRightOpen,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CaspCoreMark } from "@/components/shared/CaspCoreMark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,75 @@ interface TopCaseBarProps {
 
 export function TopCaseBar({ activeCase, inspectorOpen, onToggleInspector }: TopCaseBarProps) {
   const [copied, setCopied] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  const applyFullscreen = useCallback(async (next: boolean) => {
+    const win = globalThis as unknown as { __TAURI_INTERNALS__?: unknown };
+    if (win.__TAURI_INTERNALS__) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const state = await invoke<boolean>("set_fullscreen", { fullscreen: next });
+        setFullscreen(state);
+        return;
+      } catch {
+        // Fallback to browser API if Tauri invoke fails
+      }
+    }
+    try {
+      if (next && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        setFullscreen(true);
+      } else if (!next && document.fullscreenElement) {
+        await document.exitFullscreen();
+        setFullscreen(false);
+      } else {
+        setFullscreen(next);
+      }
+    } catch {
+      // Ignore user-gesture restrictions
+    }
+  }, []);
+
+  useEffect(() => {
+    const syncState = async () => {
+      const win = globalThis as unknown as { __TAURI_INTERNALS__?: unknown };
+      if (win.__TAURI_INTERNALS__) {
+        try {
+          const { invoke } = await import("@tauri-apps/api/core");
+          const state = await invoke<boolean>("is_fullscreen");
+          setFullscreen(state);
+          return;
+        } catch {
+          // ignore
+        }
+      }
+      setFullscreen(Boolean(document.fullscreenElement));
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F11") {
+        e.preventDefault();
+        void applyFullscreen(!fullscreen);
+      } else if (e.key === "Escape" && fullscreen) {
+        e.preventDefault();
+        void applyFullscreen(false);
+      }
+    };
+
+    const onChange = () => {
+      void syncState();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onChange);
+    document.addEventListener("fullscreenchange", onChange);
+    void syncState();
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", onChange);
+      document.removeEventListener("fullscreenchange", onChange);
+    };
+  }, [applyFullscreen, fullscreen]);
 
   const handleCopyHash = async () => {
     if (!activeCase) return;
@@ -117,6 +188,32 @@ export function TopCaseBar({ activeCase, inspectorOpen, onToggleInspector }: Top
       </div>
 
       <div className="flex shrink-0 items-center gap-2.5">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              data-testid="toggle-fullscreen-btn"
+              onClick={() => void applyFullscreen(!fullscreen)}
+              aria-pressed={fullscreen}
+              aria-label={fullscreen ? "Exit Fullscreen (Esc)" : "Enter Fullscreen (F11)"}
+            >
+              {fullscreen ? (
+                <>
+                  <Minimize2 className="h-4 w-4 text-[#3B9EFF]" />
+                  <span className="hidden sm:inline">Esc · Çıx</span>
+                </>
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent className="text-[11px]">
+            {fullscreen ? "Tam ekrandan çıx (Esc)" : "Tam ekran (F11)"}
+          </TooltipContent>
+        </Tooltip>
+
         <Button
           type="button"
           variant="secondary"

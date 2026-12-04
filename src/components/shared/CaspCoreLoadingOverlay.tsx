@@ -109,23 +109,26 @@ export function CaspCoreLoadingOverlay({
       return;
     }
 
-    const size = 140;
+    const size = 168;
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 40);
     camera.position.set(0, 0, 7.6);
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
     renderer.setSize(size, size, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.1;
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.25);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.82));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.32);
     keyLight.position.set(4, 6, 7);
     scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0x94a3b8, 0.45);
+    const rimLight = new THREE.DirectionalLight(0x94a3b8, 0.5);
     rimLight.position.set(-5, -3, 4);
     scene.add(rimLight);
+    const backRim = new THREE.DirectionalLight(0x2e82d1, 0.35);
+    backRim.position.set(0, -5, -5);
+    scene.add(backRim);
 
     const logoGroup = new THREE.Group();
     const markGroup = new THREE.Group();
@@ -135,33 +138,33 @@ export function CaspCoreLoadingOverlay({
 
     const geometries: THREE.BufferGeometry[] = [];
     const extrudeOpts: THREE.ExtrudeGeometryOptions = {
-      depth: 0.24,
+      depth: 0.25,
       bevelEnabled: true,
-      bevelThickness: 0.018,
-      bevelSize: 0.012,
-      bevelSegments: 2,
+      bevelThickness: 0.019,
+      bevelSize: 0.013,
+      bevelSegments: 4,
     };
 
     const whiteMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: 0x11161f,
       emissiveIntensity: 0.1,
-      roughness: 0.34,
+      roughness: 0.28,
       metalness: 0.06,
     });
     const grayMat = new THREE.MeshStandardMaterial({
       color: 0x56585a,
       emissive: 0x090b0e,
       emissiveIntensity: 0.06,
-      roughness: 0.5,
-      metalness: 0.14,
+      roughness: 0.42,
+      metalness: 0.16,
     });
     const coreMat = new THREE.MeshStandardMaterial({
       color: 0x1c67aa,
       emissive: 0x104578,
-      emissiveIntensity: 0.36,
-      roughness: 0.3,
-      metalness: 0.14,
+      emissiveIntensity: 0.38,
+      roughness: 0.22,
+      metalness: 0.16,
     });
 
     const addPart = (
@@ -243,22 +246,22 @@ export function CaspCoreLoadingOverlay({
       />
 
       <div className="relative z-10 flex flex-col items-center gap-4 text-center">
-        <div className="relative flex h-[140px] w-[140px] items-center justify-center">
+        <div className="relative flex h-[168px] w-[168px] items-center justify-center">
           {webglFailed ? (
             <img
               src="/brand/mark-color.svg"
-              width={86}
-              height={86}
+              width={96}
+              height={96}
               alt="CaspCore"
               className="animate-[spin_2.6s_linear_infinite]"
             />
           ) : (
             <canvas
               ref={canvasRef}
-              width={140}
-              height={140}
+              width={168}
+              height={168}
               aria-label="CaspCore 3D Loading"
-              className="h-[140px] w-[140px] block"
+              className="h-[168px] w-[168px] block"
             />
           )}
         </div>

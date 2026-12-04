@@ -302,6 +302,24 @@ async fn restart_engine(state: State<'_, SidecarState>) -> Result<EngineConfig, 
     .map_err(|e| format!("Sidecar restart task join error: {e}"))?
 }
 
+#[tauri::command]
+fn set_fullscreen(window: tauri::Window, fullscreen: bool) -> Result<bool, String> {
+    window
+        .set_fullscreen(fullscreen)
+        .map_err(|e| format!("Failed to set fullscreen: {e}"))?;
+    if !fullscreen {
+        let _ = window.unmaximize();
+    }
+    Ok(window.is_fullscreen().unwrap_or(fullscreen))
+}
+
+#[tauri::command]
+fn is_fullscreen(window: tauri::Window) -> Result<bool, String> {
+    window
+        .is_fullscreen()
+        .map_err(|e| format!("Failed to query fullscreen state: {e}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -309,7 +327,21 @@ pub fn run() {
             inner: Arc::new(Mutex::new(None)),
             boot_lock: Arc::new(Mutex::new(())),
         })
-        .invoke_handler(tauri::generate_handler![get_engine_config, restart_engine])
+        .invoke_handler(tauri::generate_handler![
+            get_engine_config,
+            restart_engine,
+            set_fullscreen,
+            is_fullscreen
+        ])
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Resized(_) = event {
+                if window.is_maximized().unwrap_or(false)
+                    && !window.is_fullscreen().unwrap_or(false)
+                {
+                    let _ = window.set_fullscreen(true);
+                }
+            }
+        })
         .setup(|app| {
             // Start sidecar off the Win32 UI thread while splash plays
             let state = app.state::<SidecarState>();
