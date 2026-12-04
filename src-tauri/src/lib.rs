@@ -345,7 +345,7 @@ pub fn run() {
         .manage(SidecarState {
             inner: Arc::new(Mutex::new(None)),
             boot_lock: Arc::new(Mutex::new(())),
-            fullscreen: AtomicBool::new(false),
+            fullscreen: AtomicBool::new(true),
         })
         .invoke_handler(tauri::generate_handler![
             get_engine_config,

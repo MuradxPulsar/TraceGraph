@@ -1,6 +1,6 @@
 import { CheckCircle2, Download, FileCode, FileSpreadsheet, FileText, Printer, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { CaspCoreLoadingOverlay } from "@/components/shared/CaspCoreLoadingOverlay";
+import { CaspCoreMiniSpinner } from "@/components/shared/CaspCoreLoadingOverlay";
 import { CaspCoreMark } from "@/components/shared/CaspCoreMark";
 import {
   ConfidenceBadge,
@@ -53,11 +53,6 @@ export function ReportView() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <CaspCoreLoadingOverlay
-        visible={exporting}
-        label="Hesabat hazırlanır..."
-        sublabel="Generating CaspCore forensic report package"
-      />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-1 flex items-center gap-2">
@@ -78,6 +73,12 @@ export function ReportView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {exporting && (
+            <span className="inline-flex items-center gap-1.5 text-xs text-[#9AA5B8] mr-1">
+              <CaspCoreMiniSpinner size={15} />
+              Hesabat hazırlanır...
+            </span>
+          )}
           <Button
             size="sm"
             variant="secondary"

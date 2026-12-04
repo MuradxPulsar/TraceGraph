@@ -46,6 +46,20 @@
   }
 }
 
+@keyframes cc-mini-spin3d {
+  from {
+    transform: perspective(140px) rotateX(18deg) rotateZ(-8deg) rotateY(0deg);
+  }
+  to {
+    transform: perspective(140px) rotateX(18deg) rotateZ(-8deg) rotateY(360deg);
+  }
+}
+
+.cc-mini-spin3d {
+  animation: cc-mini-spin3d 1.5s linear infinite;
+  transform-style: preserve-3d;
+}
+
 /* Forensic monospace utility — strictly for hashes, PIDs, timestamps, Event IDs, paths */
 .font-forensic {
   font-family: "JetBrains Mono", Consolas, monospace;

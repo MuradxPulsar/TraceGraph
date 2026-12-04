@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { CaspCoreLoadingOverlay } from "@/components/shared/CaspCoreLoadingOverlay";
+import {
+  CaspCoreLoadingOverlay,
+  CaspCoreMiniSpinner,
+} from "@/components/shared/CaspCoreLoadingOverlay";
 import { LaunchSplash } from "@/components/shared/LaunchSplash";
 import { Button } from "@/components/ui/button";
 import { CaseManagerView } from "@/features/cases/CaseManagerView";
@@ -57,14 +60,21 @@ export function App() {
     <>
       {showSplash && <LaunchSplash onComplete={() => setShowSplash(false)} />}
       <CaspCoreLoadingOverlay
-        visible={loading && !showSplash && !error}
-        label={!initialized ? "Sistemə və diskə bağlanır..." : "Məlumatlar yüklənir..."}
-        sublabel={
-          !initialized
-            ? "Read-only forensic engine & local host volumes initializing"
-            : "Synchronizing forensic timeline, graph & findings"
-        }
+        visible={loading && !initialized && !showSplash && !error}
+        label="Sistemə və diskə bağlanır..."
+        sublabel="Read-only forensic engine & local host volumes initializing"
       />
+      {loading && initialized && !showSplash && !error && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="caspcore-mini-loader"
+          className="pointer-events-none fixed bottom-5 right-6 z-40 inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#080B10]/90 px-3.5 py-1.5 text-xs text-[#C8D0DC] shadow-lg backdrop-blur-md"
+        >
+          <CaspCoreMiniSpinner size={16} />
+          <span>Yüklənir...</span>
+        </div>
+      )}
       <AppShell>
       {error && (
         <div
